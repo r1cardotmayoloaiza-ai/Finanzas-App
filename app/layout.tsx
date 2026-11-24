@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./storage-warning.css";
 
 export const metadata: Metadata = {
   title: "FINANZA | Tus finanzas, claras",

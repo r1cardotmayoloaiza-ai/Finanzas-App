@@ -1,16 +1,14 @@
 # FINANZA
 
-Plataforma de finanzas personales construida con Next.js, TypeScript y Supabase.
+Prototipo de finanzas personales construido con Next.js y TypeScript. Actualmente los datos se guardan en el navegador; Supabase y la autenticación todavía no están conectados. No está preparado para datos financieros reales ni para producción.
 
 ## Inicio rápido
 
-1. Copia `.env.example` a `.env.local` y agrega las credenciales de Supabase.
-2. Ejecuta el script de `supabase/schema.sql` en el SQL Editor de tu proyecto Supabase.
-3. Configura Google OAuth y la URL de redirección en Supabase Auth.
-4. Instala dependencias: `npm install`.
-5. Inicia: `npm run dev`.
+1. Instala dependencias: `npm ci`.
+2. Inicia: `npm run dev`.
+3. Ejecuta las pruebas financieras: `node --test tests/financial.test.mjs`.
 
-Sin credenciales, la interfaz arranca con datos locales de demostración para evaluar los flujos. La capa de datos está diseñada para sustituirse por las consultas a Supabase antes de producción.
+La interfaz contiene datos de demostración. El esquema de Supabase es un borrador no validado: no lo ejecutes en producción. Consulta `docs/DIAGNOSTICO.md` antes de cualquier despliegue.
 
 ## Despliegue en Vercel
 
