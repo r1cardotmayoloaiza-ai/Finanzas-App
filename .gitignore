@@ -1,0 +1,13 @@
+# Dependencies and build artifacts
+node_modules/
+.next/
+out/
+
+# Local environment and logs
+.env.local
+.env*.local
+*.log
+
+# Vercel and editor metadata
+.vercel/
+.DS_Store
