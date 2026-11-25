@@ -1,0 +1,11 @@
+# Fase 03: estado e instrucciones de desarrollo
+
+El onboarding compartido permite elegir perfil principal y complementarios, objetivos, fuentes y frecuencia de ingresos, apariencia y accesos recomendados. La demostración usa exclusivamente almacenamiento local aislado. La vista privada está preparada para guardar preferencias por usuario en Supabase, pero requiere la migración 007. Los pasos de cuentas y espacios son informativos: no crean movimientos, cuentas ni espacios y no sustituyen la integración pendiente.
+
+## Migración 007
+
+La candidata `docs/sql/007_perfiles_onboarding_dev.sql` crea una tabla nueva, activa RLS y concede solo SELECT, INSERT y UPDATE al rol authenticated sobre su propia fila. No modifica saldos ni las migraciones anteriores. Pasó la prueba `node tests/phase03-sql.mjs` en PostgreSQL embebido con `auth.uid()` simulado; esto no verifica Supabase real, sus permisos efectivos, PostgREST ni migraciones remotas. Para reproducir la prueba instalar `@electric-sql/pglite` en `node_modules/.finanza-pg` mediante `npm install --prefix node_modules/.finanza-pg --no-save --ignore-scripts @electric-sql/pglite`.
+
+Antes de aplicar, revisar el SQL y verificar en el panel que la referencia es `nrxzcgdmvyrzhijcygdk` y el proyecto se usa solo para desarrollo. En SQL Editor copiar el contenido completo de 007, comprobar que el esquema existente es `finanza_core`, y ejecutar una sola vez. No ejecutar en producción. Si la tabla ya existe, detenerse y comparar el esquema antes de hacer cambios. Después comprobar que Data API expone el esquema y que `anon` no puede leer, insertar ni actualizar. Ejecutar `node --env-file=.env tests/phase03-supabase.mjs` con los dos usuarios sintéticos configurados localmente; la prueba deja una fila sintética si el usuario A no tenía una y restaura cualquier fila previa.
+
+La aceptación de casillas actuales se limita a reconocer las condiciones y privacidad de la prueba; no acredita aceptación de documentos legales definitivos, que requieren aprobación. Google permanece deshabilitado. El alta y confirmación de correo en Preview, pruebas de dos navegadores, gestión de espacios, onboarding privado real y la aplicación/verificación de la migración siguen pendientes. Las fases 01.1 y 02 permanecen abiertas y no debe usarse información financiera real.

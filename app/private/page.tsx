@@ -13,5 +13,5 @@ export default async function PrivatePage() {
   if (!authorized) redirect("/auth?error=acceso");
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return <PrivateShell logout={logout} dashboard={<FinancialDashboard url={url} publicKey={key}/>} operations={<AdvancedOperations url={url} publicKey={key}/>}/>;
+  return <PrivateShell url={url} publicKey={key} logout={logout} dashboard={<FinancialDashboard url={url} publicKey={key}/>} operations={<AdvancedOperations url={url} publicKey={key}/>}/>;
 }

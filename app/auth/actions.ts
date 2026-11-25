@@ -22,9 +22,11 @@ export async function login(form: FormData) {
 export async function signup(form: FormData) {
   const email = String(form.get("email") || "").trim();
   const password = String(form.get("password") || "");
-  if (!email || password.length < 8) redirect("/auth?error=registro");
+  const first = String(form.get("first_name") || "").trim();
+  const last = String(form.get("last_name") || "").trim();
+  if (!email || password.length < 8 || password !== String(form.get("confirm_password") || "") || !first || first.length > 60 || !last || last.length > 60 || form.get("test_conditions") !== "on" || form.get("test_privacy") !== "on") redirect("/auth?error=registro");
   let success = false;
-  try { const client = await createSupabaseServer(); const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: `${localAppUrl()}/auth/callback` } }); success = !error; } catch { /* Do not expose service details. */ }
+  try { const client = await createSupabaseServer(); const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: `${localAppUrl()}/auth/callback`, data: { first_name: first, last_name: last } } }); success = !error; } catch { /* Do not expose service details. */ }
   redirect(success ? "/auth?status=registro" : "/auth?error=registro");
 }
 
