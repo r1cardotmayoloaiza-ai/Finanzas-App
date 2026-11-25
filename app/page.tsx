@@ -75,7 +75,7 @@ export default function Finanza() {
       {notice && <div className="toast">{notice}</div>}
       {active === "Inicio" && <Dashboard onNavigate={setActive} contacts={contacts} pockets={pockets} debts={debts} balance={balance} income={income} expenses={expenses} saving={saving} chart={chart} pie={expensesByCat} txs={periodTxs} goals={goals} onViewAll={()=>setActive("Movimientos")} onAdd={()=>setQuickOpen(true)} onEdit={editTx} onDelete={delTx}/>}
       {active === "Movimientos" && <Transactions txs={filtered} transfers={transfers.filter(t=>{const d=new Date(`${t.date}T12:00:00`);return d>=range.start&&d<=range.end})} onNavigate={setActive} onAdd={()=>{setEditingTx(null);setModal("tx")}} onEdit={editTx} onDelete={delTx} exportCsv={exportCsv}/>}
-      {active === "Mi perfil" && <DemoProfile/>}
+      {active === "Mi perfil" && <DemoProfile onDone={()=>setActive("Inicio")}/>}
       {active === "Academia financiera" && <DemoAcademy/>}
       {active === "Archivo de documentos" && <DemoDocuments/>}
       {active === "Metas de ventas" && <DemoSales/>}
