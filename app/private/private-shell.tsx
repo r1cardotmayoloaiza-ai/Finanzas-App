@@ -13,7 +13,7 @@ export function PrivateShell({dashboard,operations,logout}:{dashboard:React.Reac
  const save=(p:{theme?:Theme;simple?:boolean;hidden?:boolean;collapsed?:boolean})=>{try{localStorage.setItem('finanza:preferences',JSON.stringify({theme,simple,hidden,collapsed,...p}))}catch{}};
  const navigate=(name:string)=>{setActive(name);setMenu(false);setQuick(false);window.scrollTo({top:0,behavior:'auto'});};
  const choose=(kind:string)=>{const basic=kind==='income'||kind==='expense';setActive(basic?'Inicio':'Organización financiera');setQuick(false);setMenu(false);requestAnimationFrame(()=>{if(basic){const el=document.querySelector<HTMLSelectElement>('#registrar select[name="kind"]');if(el)el.value=kind;document.getElementById('registrar')?.scrollIntoView({behavior:'smooth',block:'start'});}else{window.dispatchEvent(new CustomEvent('finanza:operation',{detail:kind}));document.getElementById('organizar')?.scrollIntoView({behavior:'smooth',block:'start'});}})};
- const showDashboard=dashboardViews.includes(active),showOperations=operationsViews.includes(active),showPreferences=['Mi cuenta','Configuración','Mi perfil'].includes(active);
+ const showDashboard=dashboardViews.includes(active),showOperations=operationsViews.includes(active),showPreferences=['Mi cuenta','Configuración'].includes(active);
  const pending=!showDashboard&&!showOperations&&!showPreferences;
  return <div className={`fin-app ${simple?'fin-simple':''} ${hidden?'fin-hide-values':''} ${collapsed?'fin-collapsed':''}`} data-theme={theme} data-private-view={active}>
   <a className="fin-skip" href="#contenido">Saltar al contenido</a>{menu&&<button className="fin-backdrop" aria-label="Cerrar menú" onClick={()=>setMenu(false)}/>}
