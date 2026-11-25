@@ -2,8 +2,10 @@
 node_modules/
 .next/
 out/
+*.tsbuildinfo
 
 # Local environment and logs
+.env
 .env.local
 .env*.local
 *.log

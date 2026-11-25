@@ -1,0 +1,29 @@
+# Backlog por prioridad
+
+## Estado vigente del respaldo — 24 de noviembre de 2026
+
+La fase 01.1 continúa abierta. Las pruebas sintéticas de autenticación, aislamiento, escritura directa, operaciones financieras y persistencia tras reiniciar sesión pasaron en finanza-dev. La interfaz privada incorpora operaciones centrales, pero aún necesita verificación completa de sus flujos.
+
+Pendientes: aplicar y probar por separado la propuesta de almacenamiento privado; verificar recuperación de contraseña y sesiones de extremo a extremo; persistencia entre navegadores distintos; PDF privado y revisión visual del PDF; pruebas de regresión de todos los formularios, concurrencia en Cloud y controles de seguridad restantes. Los elementos avanzados del documento maestro permanecen en el backlog. No habilitar casos no implementados ni considerar el proyecto listo para producción.
+
+Las entradas siguientes conservan el historial y pueden describir estados anteriores.
+
+| Prioridad / fase | Trabajo | Dificultad y dependencias | Impacto usuario / negocio | Riesgo técnico / financiero | Estado y aceptación |
+|---|---|---|---|---|---|
+| P0 piloto | Autenticación y espacios aislados | Alta; Supabase y roles | Alto / alto | Crítico / alto | Pendiente; pruebas de acceso cruzado superadas |
+| P0 piloto | Libro y movimientos reconciliables | Alta; modelo y migración | Alto / alto | Alto / crítico | Pendiente; operaciones atómicas, idempotentes y probadas |
+| P0 piloto | Dependencias y acceso seguro | Media; actualizaciones compatibles | Alto / alto | Alto / alto | En curso; auditoría y build limpios |
+| P1 piloto | Cuentas, préstamos, metas, presupuestos y recordatorios | Alta; libro y espacios | Alto / alto | Alto / alto | Parcial; saldos y flujos probados de extremo a extremo |
+| P1 piloto | Exportaciones y soporte privado | Media; identidad y almacenamiento | Alto / medio | Alto / medio | Parcial; documentos completos y acceso probado |
+| P2 comercial | Suscripciones y afiliados | Alta; acuerdos y pasarela sandbox | Medio / alto | Alto / alto | Pendiente; reconciliación y autorización de cobros |
+| P3 crecimiento | IA, voz e integraciones | Alta; privacidad y permisos | Medio / medio | Alto / medio | Pendiente; consentimiento, límites y resultados verificables |
+
+Piloto propuesto: diez personas durante treinta días, únicamente tras superar controles de seguridad e integridad.
+
+SQL central: candidatos 001–003 probados en PostgreSQL genérico aislado; falta revisión de seguridad en Supabase, pruebas de roles reales, gestión compartida de miembros, almacenamiento y pruebas de carga. El alcance actual permite únicamente datos de propietario individual; no conceder acceso a miembros hasta contar con políticas y pruebas explícitas.
+
+Para fases posteriores quedan pagos solo de intereses, intereses cobrados, saldos iniciales de deudas y tarjetas, relaciones estructuradas de categorías/contactos, edición y archivo de catálogos, auditoría ampliada, eliminación/anonimización, finanzas compartidas, membresías, presupuestos, metas y bolsillos. No habilitar esos casos hasta implementar sus reglas y pruebas.
+
+Actualización fase 01.1: las pruebas Cloud de aislamiento y libro básico pasaron; la vista privada de cuentas e ingresos/gastos está implementada pero pendiente de verificación interactiva. Pendiente seguridad y prueba de almacenamiento privado, exportación PDF en navegador, persistencia entre navegadores y conectar las demás operaciones del libro a la interfaz.
+
+Continuación: los formularios centrales adicionales están implementados pero no se han probado todos en navegador. Chrome verificó recarga, segundo contexto y aislamiento visible; sigue pendiente probar navegadores distintos. PDF privado aún no existe. La migración de Storage es una propuesta no aplicada ni verificada contra el servicio.

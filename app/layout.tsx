@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { appConfig } from "../lib/config";
 import "./globals.css";
 import "./storage-warning.css";
 
 export const metadata: Metadata = {
-  title: "FINANZA | Tus finanzas, claras",
+  title: `${appConfig.name} | Tus finanzas, claras`,
   description: "Gestión personal de ingresos, gastos, metas y presupuestos.",
 };
 
