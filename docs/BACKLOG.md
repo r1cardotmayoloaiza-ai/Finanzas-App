@@ -1,5 +1,11 @@
 # Backlog por prioridad
 
+## Fase 02 — avance visual
+
+La vista privada cuenta con nueva navegación, registro rápido, preferencias de tema y tamaño, ocultación visual de importes y adaptación móvil. La demostración pública recibió un ajuste visual y continúa identificada como demostración. Este trabajo no cierra la fase 01.1 ni habilita el uso con datos financieros reales.
+
+Pendientes de diseño y experiencia: completar la centralización de estilos y localización en todas las pantallas; aplicar y comprobar tema y modo sencillo en la demostración y acceso; completar y validar accesibilidad WCAG 2.2 AA; ampliar las pruebas de navegación, formularios, diferentes navegadores y tamaños; preparar componentes reutilizables para módulos futuros. El calendario privado y el cálculo de disponible descontando reservas siguen pendientes. El saldo mostrado es líquido y no descuenta reservas ni compromisos. Mantener las funcionalidades futuras sin simular su disponibilidad.
+
 ## Estado vigente del respaldo — 24 de noviembre de 2026
 
 La fase 01.1 continúa abierta. Las pruebas sintéticas de autenticación, aislamiento, escritura directa, operaciones financieras y persistencia tras reiniciar sesión pasaron en finanza-dev. La interfaz privada incorpora operaciones centrales, pero aún necesita verificación completa de sus flujos.

@@ -1,5 +1,11 @@
 # Pruebas
 
+## Fase 02 — comprobaciones de interfaz
+
+`tests/phase02-visual.mjs` pasó en Chrome con usuario sintético: acceso privado, preferencias, ocultación visual de importes, menú móvil, selección rápida de ingreso y comprobación de desbordamiento en anchos de 320, 390, 768, 1024 y 1440 píxeles. Genera capturas locales en `docs/capturas-fase-02`. No constituye una auditoría WCAG completa ni prueba todos los flujos o navegadores.
+
+`tests/browser-smoke.mjs` pasó para acceso, creación de cuenta sintética, recarga, segundo contexto del mismo navegador, aislamiento visible, descarga del PDF de demostración y acceso móvil. No valida PDF privado ni persistencia entre navegadores distintos. Las pruebas crean registros sintéticos persistentes. Compilación, TypeScript y cinco pruebas financieras unitarias pasaron.
+
 ## Respaldo del 24 de noviembre de 2026
 
 Pasaron `npm run build`, `npx tsc --noEmit` y cinco pruebas de `tests/financial.test.mjs` y `tests/ledger.test.mjs`. También pasaron `tests/supabase-isolation.mjs` y `tests/supabase-financial.mjs` contra finanza-dev con usuarios y registros sintéticos. Estas pruebas generan registros de prueba persistentes. Un primer intento sin acceso de red no pudo autenticar; el reintento con acceso a red sí pasó.
