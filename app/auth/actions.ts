@@ -4,7 +4,8 @@ import { createSupabaseServer } from "../../lib/supabase/server";
 
 function localAppUrl() {
   const origin = process.env.NEXT_PUBLIC_APP_URL;
-  if (!origin || !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) throw new Error("URL local requerida");
+  const preview = "https://finanzas-app-git-fase-4df0d5-r1cardotmayoloaiza-3962s-projects.vercel.app";
+  if (!origin || (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) && !(process.env.VERCEL_ENV === "preview" && origin === preview))) throw new Error("URL de desarrollo no permitida");
   return origin;
 }
 

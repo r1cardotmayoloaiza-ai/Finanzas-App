@@ -1,13 +1,15 @@
-import { login, signup, requestReset } from "./actions";
 import { appConfig } from "../../lib/config";
+import AuthForm from "./auth-form";
 import "./auth.css";
 
 export default async function AuthPage({ searchParams }: { searchParams: Promise<{ error?: string; status?: string }> }) {
   const params = await searchParams;
-  return <main className="auth-page"><div className="auth-brand"><span>F</span>{appConfig.name}</div><section className="auth-card">
-    <span className="auth-eyebrow">TU ESPACIO FINANCIERO</span><h1>Bienvenido a {appConfig.name}</h1><p>Accede a tu espacio de desarrollo para organizar tus finanzas.</p><div className="auth-note">Entorno de prueba · Usa únicamente datos ficticios</div>
-    {params.error && <p role="alert">No se pudo completar la solicitud. Revisa tus datos y la configuración del entorno.</p>}
-    {params.status && <p role="status">Si corresponde, revisa tu correo o inicia sesión con tu nueva contraseña.</p>}
-    <form className="auth-form"><label>Correo electrónico<input name="email" type="email" required autoComplete="email" placeholder="tu@correo.com" /></label><label>Contraseña<input name="password" type="password" minLength={8} autoComplete="current-password" /></label><button className="auth-primary" formAction={login}>Iniciar sesión</button><button className="auth-secondary" formAction={signup}>Crear cuenta</button><button className="auth-link" formAction={requestReset} formNoValidate>Recuperar contraseña</button></form><a className="auth-back" href="/">← Volver a la demostración</a>
-  </section><p className="auth-footer">Un paso a la vez, hacia una vida financiera más clara.</p></main>;
+  return <main className="auth2">
+    <section className="auth2-story">
+      <a className="auth2-logo" href="/"><span>F</span>{appConfig.name}</a>
+      <div className="auth2-story-content"><span className="auth2-eyebrow">UN ESPACIO PARA TU TRANQUILIDAD</span><h1>Más claridad para lo que <em>viene.</em></h1><p>Organiza tu dinero, entiende tus hábitos y toma decisiones con confianza. Un paso a la vez.</p><div className="auth2-line"/><small>FINANZAS PERSONALES · A TU RITMO</small></div>
+      <p className="auth2-story-foot">Tu dinero tiene una historia. Empieza a escribirla aquí.</p>
+    </section>
+    <section className="auth2-access"><div className="auth2-access-inner"><a className="auth2-back" href="/">← Explorar la demostración</a><AuthForm error={params.error} status={params.status}/><p className="auth2-footer">Entorno de desarrollo · Usa únicamente datos ficticios</p></div></section>
+  </main>;
 }

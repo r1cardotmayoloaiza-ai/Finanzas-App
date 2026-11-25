@@ -3,6 +3,7 @@ import { appConfig } from "../lib/config";
 import "./globals.css";
 import "./storage-warning.css";
 import "./demo-phase02.css";
+import "./demo-redesign.css";
 
 export const metadata: Metadata = {
   title: `${appConfig.name} | Tus finanzas, claras`,
