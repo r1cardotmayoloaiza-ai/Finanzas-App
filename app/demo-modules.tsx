@@ -2,20 +2,40 @@
 import { useState } from "react";
 import { DemoCalculators } from "./demo-calculators";
 import { ResponsiveContainer, BarChart, Bar, XAxis, Tooltip } from "recharts";
-import { ChevronDown, ChevronRight, LayoutDashboard, WalletCards, CalendarDays, TrendingUp, Wrench, UserRound, Search, ArrowUpRight, Calculator, CheckCircle2 } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutDashboard, WalletCards, CalendarDays, TrendingUp, Wrench, UserRound, Search, ArrowUpRight, Calculator, CheckCircle2, Target, Bot } from "lucide-react";
 
-export const groups = [
-  {title:"INICIO", icon:LayoutDashboard, items:["Inicio"]},
-  {title:"MI DINERO", icon:WalletCards, items:["Movimientos","Cuentas","Ingresos","Gastos","Transferencias","Clientes y proveedores"]},
-  {title:"ORGANIZACIÓN FINANCIERA", icon:CalendarDays, items:["Presupuestos","Deudas","Cuentas por cobrar","Cuentas por pagar","Calendario","Recordatorios"]},
-  {title:"MI CRECIMIENTO", icon:TrendingUp, items:["Ahorros","Bolsillos de ahorro","Metas de ventas","Mi patrimonio","Mi futuro financiero"]},
-  {title:"HERRAMIENTAS", icon:Wrench, items:["Calculadoras financieras","Archivo de documentos","Informes","Academia financiera","Asistente"]},
-  {title:"MI CUENTA", icon:UserRound, items:["Mi perfil","Configuración","Suscripción","Referidos","Solicitar mejoras","Ayuda y soporte"]}
+export const sections = [
+  {title:"Inicio", icon:LayoutDashboard, items:["Inicio"]},
+  {title:"Mi dinero", icon:WalletCards, items:["Mi dinero","Movimientos","Cuentas","Clientes y proveedores","Ingresos","Gastos","Transferencias"]},
+  {title:"Organización financiera", icon:Target, items:["Organización financiera","Presupuestos","Deudas","Cuentas por cobrar","Cuentas por pagar","Recordatorios"]},
+  {title:"Mi crecimiento", icon:TrendingUp, items:["Mi crecimiento","Ahorros","Bolsillos de ahorro","Metas de ventas","Mi patrimonio","Mi futuro financiero"]},
+  {title:"Calendario", icon:CalendarDays, items:["Calendario"]},
+  {title:"Herramientas", icon:Wrench, items:["Herramientas","Calculadoras financieras","Archivo de documentos","Informes","Academia financiera"]},
+  {title:"Asistente financiero", icon:Bot, items:["Asistente"]},
+  {title:"Mi cuenta", icon:UserRound, items:["Mi cuenta","Mi perfil","Configuración","Suscripción","Referidos","Solicitar mejoras","Ayuda y soporte"]}
 ];
 export const existingModules = ["Inicio","Movimientos","Cuentas","Presupuestos","Deudas","Ahorros","Informes","Calendario","Asistente","Configuración"];
+export const sectionFor = (active:string) => sections.find(section => section.items.includes(active));
+const displayName = (name:string) => ({"Mi dinero":"Resumen","Organización financiera":"Resumen","Mi crecimiento":"Resumen","Mi cuenta":"Resumen","Clientes y proveedores":"Contactos","Ahorros":"Sueños y metas","Deudas":"Deudas y préstamos","Recordatorios":"Compromisos"} as Record<string,string>)[name] || name;
 export function DemoNavigation({active,onNavigate}:{active:string;onNavigate:(name:string)=>void}) {
-  const [open,setOpen]=useState<string[]>(["INICIO","MI DINERO"]);
-  return <nav className="f2-nav" aria-label="Módulos de FINANZA">{groups.map(({title,icon:Icon,items})=>{const expanded=open.includes(title); return <div className="f2-nav-group" key={title}><button type="button" className="f2-group-button" aria-expanded={expanded} onClick={()=>setOpen(expanded?open.filter(x=>x!==title):[...open,title])}><Icon size={17}/><span>{title}</span>{expanded?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</button>{expanded&&<div className="f2-nav-items">{items.map(name=><button type="button" key={name} aria-current={active===name?"page":undefined} className={active===name?"active":""} onClick={()=>onNavigate(name)}>{name==="Inicio"?"Dashboard":name==="Ahorros"?"Sueños y metas":name==="Deudas"?"Deudas y préstamos":name==="Calendario"?"Calendario financiero":name==="Asistente"?"Asistente financiero":name}</button>)}</div>}</div>})}</nav>;
+  const selected=sectionFor(active)?.title;
+  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.map(({title,icon:Icon,items})=><button type="button" title={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
+}
+export function SectionNavigation({active,onNavigate}:{active:string;onNavigate:(name:string)=>void}) {
+  const section=sectionFor(active); if(!section || section.items.length<2)return null;
+  const hidden=section.title==="Mi dinero"?["Ingresos","Gastos","Transferencias"]:[];
+  return <nav className="f23-tabs" aria-label={`Secciones de ${section.title}`}>{section.items.filter(item=>!hidden.includes(item)).map(item=><button type="button" key={item} aria-current={active===item || (item==="Movimientos"&&hidden.includes(active))?"page":undefined} onClick={()=>onNavigate(item)}>{displayName(item)}</button>)}</nav>;
+}
+export function SectionOverview({active,onNavigate,balance,income,expenses,reserved,debts,receivable,payable}:{active:string;onNavigate:(name:string)=>void;balance:number;income:number;expenses:number;reserved:number;debts:number;receivable:number;payable:number}) {
+ const fmt=(value:number)=>new Intl.NumberFormat("es-CO",{style:"currency",currency:"COP",maximumFractionDigits:0}).format(value);
+ const content:Record<string,{title:string;description:string;stats:[string,string][];links:[string,string,string][]}>={
+ "Mi dinero":{title:"Tu dinero en un solo lugar",description:"Consulta tus cuentas y organiza tus movimientos de ejemplo.",stats:[["Saldo líquido",fmt(balance)],["Ingresos del período",fmt(income)],["Gastos del período",fmt(expenses)]],links:[["Movimientos","Consulta y filtra tu actividad.","Movimientos"],["Cuentas","Revisa y administra tus cuentas.","Cuentas"],["Contactos","Personas, clientes y proveedores.","Clientes y proveedores"],["Transferir dinero","Mueve dinero entre tus cuentas.","Transferencias"]]},
+ "Organización financiera":{title:"Organiza tus compromisos",description:"Anticipa tus pagos y mantén tus prioridades a la vista.",stats:[["Deudas pendientes",fmt(debts)],["Por cobrar",fmt(receivable)],["Por pagar",fmt(payable)]],links:[["Presupuestos","Revisa lo que has utilizado.","Presupuestos"],["Deudas y préstamos","Consulta saldos y abonos.","Deudas"],["Cuentas por cobrar","Revisa saldos de clientes.","Cuentas por cobrar"],["Cuentas por pagar","Consulta saldos de proveedores.","Cuentas por pagar"],["Compromisos","Revisa próximos vencimientos.","Recordatorios"]]},
+ "Mi crecimiento":{title:"Construye tus próximos pasos",description:"Sigue tus objetivos y reservas sin duplicar dinero.",stats:[["Reservado en bolsillos",fmt(reserved)],["Saldo líquido",fmt(balance)],["Perspectiva","Datos de ejemplo"]],links:[["Sueños y metas","Sigue el avance de tus objetivos.","Ahorros"],["Bolsillos de ahorro","Organiza tu dinero reservado.","Bolsillos de ahorro"],["Metas de ventas","Explora tu progreso comercial.","Metas de ventas"],["Mi patrimonio","Comprende tus activos y obligaciones.","Mi patrimonio"],["Mi futuro financiero","Explora tus planes a largo plazo.","Mi futuro financiero"]]},
+ "Herramientas":{title:"Herramientas para decidir mejor",description:"Calcula, aprende y consulta tus informes de demostración.",stats:[],links:[["Calculadoras financieras","Simula ahorros y préstamos.","Calculadoras financieras"],["Archivo de documentos","Explora documentos de ejemplo.","Archivo de documentos"],["Informes","Consulta y exporta el resumen demo.","Informes"],["Academia financiera","Aprende a tu ritmo.","Academia financiera"]]},
+ "Mi cuenta":{title:"Tu espacio, a tu manera",description:"Administra tu perfil y tus preferencias de demostración.",stats:[],links:[["Mi perfil","Selecciona tu perfil de ejemplo.","Mi perfil"],["Configuración","Apariencia, privacidad y preferencias.","Configuración"],["Suscripción","Consulta el plan de referencia.","Suscripción"],["Referidos","Conoce la propuesta de referidos.","Referidos"],["Solicitar mejoras","Explora el canal de sugerencias.","Solicitar mejoras"],["Ayuda y soporte","Encuentra orientación.","Ayuda y soporte"]]}
+ };const data=content[active];if(!data)return null;
+ return <section className="f23-overview"><div className="f2-module-head"><span>DEMOSTRACIÓN</span><h2>{data.title}</h2><p>{data.description}</p></div>{data.stats.length>0&&<div className="f2-stats">{data.stats.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}<div className="f23-cards">{data.links.map(([title,description,target])=><button key={target} onClick={()=>onNavigate(target)}><span><b>{title}</b><small>{description}</small></span><ArrowUpRight size={19}/></button>)}</div></section>;
 }
 
 type Row={name:string; detail:string; value:string; status:string};
