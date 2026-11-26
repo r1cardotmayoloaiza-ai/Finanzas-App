@@ -1,6 +1,10 @@
 -- CANDIDATA: no aplicar hasta validar, revisar y confirmar en finanza-dev.
 -- Depende de 001-003; no modifica el libro ni habilita escritura directa.
 begin;
+-- Este esquema debe permanecer fuera de los esquemas expuestos por la Data API.
+create schema finanza_internal05;
+revoke all on schema finanza_internal05 from public,anon,authenticated;
+grant usage on schema finanza_internal05 to authenticated;
 create table finanza_core.operation_details (
  operation_id uuid primary key, workspace_id uuid not null, owner_id uuid not null,
  category_id uuid, contact_id uuid, income_source text, notes text, receipt_reference text,
@@ -42,10 +46,10 @@ grant execute on function finanza_core.search_movements(uuid,text,date,date,text
 
 -- SECURITY DEFINER: conserva la escritura del libro exclusivamente mediante post_operation.
 -- El bloqueo por espacio es el mismo que utiliza post_operation y protege la idempotencia.
-create function finanza_core.post_detailed_movement(
+create function finanza_internal05.post_detailed_movement(
  p_workspace uuid,p_key uuid,p_kind text,p_account uuid,p_amount bigint,p_date date,p_description text,
  p_category uuid default null,p_contact uuid default null,p_source text default null,p_notes text default null,p_receipt text default null
-) returns uuid language plpgsql security definer set search_path=pg_catalog,finanza_core,auth,pg_temp as $$
+) returns uuid language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); op uuid; existing finanza_core.operation_details%rowtype;
 begin
  if u is null or p_key is null or p_kind is null or p_kind not in ('income','expense') then raise exception 'Datos inválidos o no autorizado' using errcode='22023'; end if;
@@ -64,6 +68,16 @@ begin
  insert into finanza_core.operation_details(operation_id,workspace_id,owner_id,category_id,contact_id,income_source,notes,receipt_reference) values(op,p_workspace,u,p_category,p_contact,p_source,p_notes,p_receipt);
  return op;
 end $$;
+revoke all on function finanza_internal05.post_detailed_movement(uuid,uuid,text,uuid,bigint,date,text,uuid,uuid,text,text,text) from public,anon,authenticated;
+grant execute on function finanza_internal05.post_detailed_movement(uuid,uuid,text,uuid,bigint,date,text,uuid,uuid,text,text,text) to authenticated;
+
+-- Interfaz invocadora para PostgREST; las validaciones y la escritura viven en el esquema no expuesto.
+create function finanza_core.post_detailed_movement(
+ p_workspace uuid,p_key uuid,p_kind text,p_account uuid,p_amount bigint,p_date date,p_description text,
+ p_category uuid default null,p_contact uuid default null,p_source text default null,p_notes text default null,p_receipt text default null
+) returns uuid language sql security invoker set search_path='' as $$
+ select finanza_internal05.post_detailed_movement(p_workspace,p_key,p_kind,p_account,p_amount,p_date,p_description,p_category,p_contact,p_source,p_notes,p_receipt)
+$$;
 revoke all on function finanza_core.post_detailed_movement(uuid,uuid,text,uuid,bigint,date,text,uuid,uuid,text,text,text) from public,anon,authenticated;
 grant execute on function finanza_core.post_detailed_movement(uuid,uuid,text,uuid,bigint,date,text,uuid,uuid,text,text,text) to authenticated;
 commit;

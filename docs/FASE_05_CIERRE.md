@@ -8,6 +8,8 @@ La comprobación de solo lectura en SQL Editor confirmó inicialmente que 007 y 
 
 007 depende de `auth.users`, `auth.uid()` y `finanza_core`. 009 depende de 001–003 y de `post_operation`; no depende de 007 ni altera la 008. Ambos scripts contienen una transacción y crean objetos nuevos; no son reejecutables. La 009 sigue siendo candidata: pasó pruebas aisladas con autenticación simulada, incluyendo paginación combinada y búsqueda de reversiones por el contacto del movimiento original, pero aún necesita revisión de seguridad, concurrencia real y validación Cloud. No aplicar a producción ni asumir que está lista para datos reales.
 
+La función con privilegios de escritura de 009 se prepara en `finanza_internal05`, con `search_path` vacío y comprobaciones explícitas; la función en `finanza_core` es `SECURITY INVOKER`. `finanza_internal05` debe mantenerse fuera de **Exposed schemas**. El rol autenticado necesita `USAGE` y `EXECUTE` sobre la función interna para que funcione el intermediario; la función interna comprueba usuario y espacio en cada llamada. `anon` no recibe esos permisos. Esta separación sigue la orientación de [Supabase sobre funciones y seguridad](https://supabase.com/docs/guides/database/functions) y [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security). Verificar que el esquema interno no exista ni esté expuesto antes de aplicar.
+
 ## Verificación y aplicación controlada
 
 1. Abrir SQL Editor del proyecto de desarrollo `nrxzcgdmvyrzhijcygdk` y ejecutar únicamente `009_preflight_solo_lectura.sql`. Guardar el resultado.
