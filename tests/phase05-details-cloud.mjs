@@ -15,7 +15,7 @@ try{for(const [c,s] of [[a,'A'],[b,'B']]){const r=await c.auth.signInWithPasswor
  const filters={p_workspace:w.data,p_account:ac.data,p_category:cat.data,p_contact:con.data,p_kind:'income',p_from:date,p_to:date,p_text:'sintético',p_status:'active'};const rows=await db.rpc('search_movements',filters);if(rows.error)throw Error('Falló búsqueda combinada');assert.equal(rows.data.length,1);assert.equal(rows.data[0].id,first.data);
  const changed=await db.rpc('post_detailed_movement',{...args,p_notes:'Otro detalle'});assert.ok(changed.error);
  const reversal=await db.rpc('post_operation',{p_workspace:w.data,p_key:randomUUID(),p_kind:'reversal',p_account:null,p_amount:null,p_date:date,p_description:'Reversión sintética',p_reverses:first.data});if(reversal.error)throw Error('Falló reversión sintética');
- const reverted=await db.rpc('search_movements',{...filters,p_text:null,p_status:'reversal'});if(reverted.error)throw Error('Falló búsqueda de reversión');assert.equal(reverted.data.length,1);assert.equal(reverted.data[0].id,reversal.data);
+ const reverted=await db.rpc('search_movements',{...filters,p_kind:null,p_text:null,p_status:'reversal'});if(reverted.error)throw Error('Falló búsqueda de reversión');assert.equal(reverted.data.length,1);assert.equal(reverted.data[0].id,reversal.data);
  const restored=await db.from('entries').select('amount_cop').eq('workspace_id',w.data);assert.equal(restored.data?.length,2);assert.equal(restored.data.reduce((s,x)=>s+Number(x.amount_cop),0),0);
  const hidden=await b.schema('finanza_core').from('operation_details').select('operation_id').eq('operation_id',first.data);assert.equal(hidden.data?.length,0);
  const cross=await b.schema('finanza_core').rpc('search_movements',filters);assert.equal(cross.data?.length,0);
