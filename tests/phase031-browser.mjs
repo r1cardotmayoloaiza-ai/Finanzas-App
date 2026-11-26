@@ -18,6 +18,16 @@ try {
     await page.screenshot({path:`docs/capturas-fase-03-1/${slug}.png`});
   }
   assert.equal(headings.size,8,'Cada perfil tiene una experiencia identificable');
+  await page.getByRole('navigation',{name:'Módulos de FINANZA'}).getByRole('button',{name:'Mi cuenta',exact:true}).click();
+  await page.getByRole('navigation',{name:'Secciones de Mi cuenta'}).getByRole('button',{name:'Mi perfil',exact:true}).click();
+  await page.getByRole('radio',{name:'Pensionado',exact:true}).check();
+  await page.getByRole('button',{name:'Organización financiera',exact:true}).click();
+  const pensionNav=page.getByRole('navigation',{name:'Secciones de Organización financiera'});
+  assert.equal(await pensionNav.getByRole('button',{name:'Cuentas por cobrar',exact:true}).isVisible(),false);
+  await pensionNav.getByText('Más opciones').click();
+  assert.equal(await pensionNav.getByRole('button',{name:'Cuentas por cobrar',exact:true}).isVisible(),true);
+  assert.ok(await page.getByText('Revisa tus gastos, presupuestos y próximos compromisos.').isVisible());
+  await page.getByRole('button',{name:'Inicio',exact:true}).first().click();
   await page.getByLabel('Perfil de demostración').selectOption({label:'Emprendedor'});
   await page.reload({waitUntil:'networkidle'});
   assert.equal(await page.getByLabel('Perfil de demostración').inputValue(),'Emprendedor');
