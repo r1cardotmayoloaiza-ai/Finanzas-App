@@ -26,6 +26,11 @@ try{
  await db.query(`select finanza_core.post_operation($1,gen_random_uuid(),'reversal',null,null,current_date,'Reversión',null,null,0,$2)`,[w,first.rows[0].id]);
  assert.equal((await db.query(`select id from finanza_core.search_movements($1,null,null,null,null,null,$2,$3,'reversed')`,[w,category,contact])).rows.length,1);
  assert.equal((await db.query(`select id from finanza_core.search_movements($1,null,null,null,null,null,$2,$3,'active')`,[w,category,contact])).rows.length,0);
+ assert.equal((await db.query(`select id from finanza_core.search_movements($1,null,null,null,null,null,$2,$3,'reversal')`,[w,category,contact])).rows.length,1,'una reversión conserva la relación del original en los filtros');
+ for(let i=0;i<25;i++)await db.query(`select finanza_core.post_detailed_movement($1,gen_random_uuid(),'income',$2,1,current_date,$3,$4,$5)`,[w,account,`Paginación ${i}`,category,contact]);
+ const page1=await db.query(`select id from finanza_core.search_movements($1,'income',null,null,'Paginación',null,$2,$3,'active',20,0)`,[w,category,contact]);
+ const page2=await db.query(`select id from finanza_core.search_movements($1,'income',null,null,'Paginación',null,$2,$3,'active',20,20)`,[w,category,contact]);
+ assert.equal(page1.rows.length,20);assert.equal(page2.rows.length,5);assert.equal(new Set([...page1.rows,...page2.rows].map(x=>x.id)).size,25,'las páginas no se solapan');
  await assert.rejects(db.query(`update finanza_core.operation_details set notes='otro'`));
  await db.exec(`select set_config('request.jwt.claim.sub','',false)`);await assert.rejects(db.query(sql,args),'usuario sin identidad no puede ejecutar la función');assert.equal((await db.query('select id from finanza_core.search_movements($1)',[w])).rows.length,0);
  await db.exec(`select set_config('request.jwt.claim.sub','${b}',false)`);assert.equal((await db.query('select * from finanza_core.operation_details')).rows.length,0);assert.equal((await db.query(`select id from finanza_core.search_movements($1)`,[w])).rows.length,0);await assert.rejects(db.query(sql,args));

@@ -4,9 +4,9 @@ Proyecto autorizado: `nrxzcgdmvyrzhijcygdk`, destinado a desarrollo. No usar dat
 
 ## Estado de migraciones
 
-En la Data API autenticada, las consultas a `onboarding_preferences` (007) y `operation_details` (009) devolvieron `PGRST205`. Esto **no demuestra** que falten en PostgreSQL: puede faltar exposición o actualización de caché. Consultar primero `009_preflight_solo_lectura.sql` en SQL Editor.
+La comprobación de solo lectura en SQL Editor confirmó que no existen `onboarding_preferences` (007), `operation_details` ni las funciones de 009; sí existen `post_operation` y `expected_incomes` (008). No volver a ejecutar las migraciones ya aplicadas. La referencia del proyecto observada fue `nrxzcgdmvyrzhijcygdk`.
 
-007 depende de `auth.users`, `auth.uid()` y `finanza_core`. 009 depende de 001–003 y de `post_operation`; no depende de 007 ni altera la 008. Ambos scripts contienen una transacción y crean objetos nuevos; no son reejecutables. La 009 sigue siendo candidata: pasó pruebas aisladas con autenticación simulada, pero aún necesita revisión de seguridad, concurrencia real y validación Cloud. No aplicar a producción ni asumir que está lista para datos reales.
+007 depende de `auth.users`, `auth.uid()` y `finanza_core`. 009 depende de 001–003 y de `post_operation`; no depende de 007 ni altera la 008. Ambos scripts contienen una transacción y crean objetos nuevos; no son reejecutables. La 009 sigue siendo candidata: pasó pruebas aisladas con autenticación simulada, incluyendo paginación combinada y búsqueda de reversiones por el contacto del movimiento original, pero aún necesita revisión de seguridad, concurrencia real y validación Cloud. No aplicar a producción ni asumir que está lista para datos reales.
 
 ## Verificación y aplicación controlada
 
