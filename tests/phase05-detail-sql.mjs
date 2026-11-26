@@ -11,16 +11,24 @@ try{
  const sql=`select finanza_core.post_detailed_movement($1,$2,'income',$3,1000,current_date,'Ingreso',$4,$5,'Honorarios','Nota','Ref') as id`;
  const args=[w,key,account,category,contact];const first=await db.query(sql,args),retry=await db.query(sql,args);assert.equal(first.rows[0].id,retry.rows[0].id);
  assert.equal((await db.query('select * from finanza_core.entries')).rows.length,1);assert.equal((await db.query('select * from finanza_core.operation_details')).rows.length,1);
+ const filtered=await db.query(`select id from finanza_core.search_movements($1,'income',current_date,current_date,'greso',$2,$3,$4,'active',21,0)`,[w,account,category,contact]);assert.equal(filtered.rows.length,1);assert.equal(filtered.rows[0].id,first.rows[0].id);
+ assert.equal((await db.query(`select id from finanza_core.search_movements($1,null,null,null,null,null,null,$2)`,[w,foreignContact])).rows.length,0);
  await assert.rejects(db.query(sql,[w,key,account,category,foreignContact]));
  await assert.rejects(db.query(sql,[w,key,account,null,contact]));
+ await assert.rejects(db.query(`select finanza_core.post_detailed_movement($1,$2,'income',$3,1001,current_date,'Ingreso',$4,$5,'Honorarios','Nota','Ref')`,args),'mismo identificador con monto distinto');
  await assert.rejects(db.query(`select finanza_core.post_detailed_movement($1,gen_random_uuid(),'expense',$2,1000,current_date,'Gasto',$3)`,[w,account,category]));
  const bareKey='50000000-0000-4000-8000-000000000002';
  await db.query(`select finanza_core.post_operation($1,$2,'income',$3,1000,current_date,'Ingreso')`,[w,bareKey,account]);
  await assert.rejects(db.query(sql,[w,bareKey,account,category,contact]),'una clave de movimiento sin detalle no puede reutilizarse');
  const another=await db.query(`select finanza_core.create_workspace('Otro espacio') as id`);
  await assert.rejects(db.query(`select finanza_core.post_detailed_movement($1,gen_random_uuid(),'income',$2,1000,current_date,'Ingreso',$3,$4)`,[another.rows[0].id,account,category,contact]),'las referencias de otro espacio no son válidas');
+ assert.equal((await db.query('select * from finanza_core.entries')).rows.length,2,'los intentos rechazados no modificaron el libro');
+ await db.query(`select finanza_core.post_operation($1,gen_random_uuid(),'reversal',null,null,current_date,'Reversión',null,null,0,$2)`,[w,first.rows[0].id]);
+ assert.equal((await db.query(`select id from finanza_core.search_movements($1,null,null,null,null,null,$2,$3,'reversed')`,[w,category,contact])).rows.length,1);
+ assert.equal((await db.query(`select id from finanza_core.search_movements($1,null,null,null,null,null,$2,$3,'active')`,[w,category,contact])).rows.length,0);
  await assert.rejects(db.query(`update finanza_core.operation_details set notes='otro'`));
- await db.exec(`select set_config('request.jwt.claim.sub','${b}',false)`);assert.equal((await db.query('select * from finanza_core.operation_details')).rows.length,0);await assert.rejects(db.query(sql,args));
- await db.exec('reset role;set role anon');await assert.rejects(db.query('select * from finanza_core.operation_details'));await assert.rejects(db.query(sql,args));
+ await db.exec(`select set_config('request.jwt.claim.sub','',false)`);await assert.rejects(db.query(sql,args),'usuario sin identidad no puede ejecutar la función');assert.equal((await db.query('select id from finanza_core.search_movements($1)',[w])).rows.length,0);
+ await db.exec(`select set_config('request.jwt.claim.sub','${b}',false)`);assert.equal((await db.query('select * from finanza_core.operation_details')).rows.length,0);assert.equal((await db.query(`select id from finanza_core.search_movements($1)`,[w])).rows.length,0);await assert.rejects(db.query(sql,args));
+ await db.exec('reset role;set role anon');await assert.rejects(db.query('select * from finanza_core.operation_details'));await assert.rejects(db.query('select id from finanza_core.search_movements($1)',[w]));await assert.rejects(db.query(sql,args));
  console.log('OK: detalle idempotente, referencias, RLS y escritura directa en PostgreSQL embebido con auth simulado.');
 }finally{await db.close()}

@@ -1,5 +1,11 @@
 # Backlog por prioridad
 
+## Cierre funcional 05 — en curso
+
+Se prepararon la asociación de movimientos a categoría y contacto mediante 009, filtros combinados con paginación y una ficha con obligaciones y abonos. La interfaz mantiene deshabilitados los campos y filtros dependientes de 009 si esta no está disponible. En PostgreSQL embebido, `tests/phase05-detail-sql.mjs` pasó pruebas sintéticas de relaciones, filtros, permisos, idempotencia y aislamiento con `auth.uid()` simulado. En finanza-dev, la Data API devolvió `PGRST205` para 007 y 009; queda por verificar su existencia real en PostgreSQL, revisar y validar 009 y ejecutar las pruebas Cloud. `tests/phase05-contact-browser.mjs` comprobó creación de contacto y obligación y persistencia tras recarga con datos sintéticos. Ver `FASE_05_CIERRE.md`.
+
+El Preview anterior abrió la demostración; la prueba automatizada de acceso privado se detuvo antes del formulario de FINANZA. Falta verificar autenticación, dos usuarios, persistencia y aislamiento desde Preview. No afirmar que el cierre está completo.
+
 ## Fase 05 — en curso
 
 Punto de restauración local `respaldo-antes-fase-05-20261126`, commit `2935410`. Rama de trabajo `fase-05-movimientos-contactos`. Se añadió historial privado paginado y filtros de fecha, tipo y concepto; detalle de asientos; tipos de cuentas admitidos; fecha en operaciones; y vínculo opcional de contacto al crear una obligación mediante la función existente. Pruebas en finanza-dev con datos sintéticos confirmaron aislamiento de contactos entre usuarios y espacios y operaciones básicas desde navegador, incluyendo creación de cuentas bancarias y billeteras. El historial se probó con búsqueda, detalle y tamaño móvil. El saldo de tarjetas no se considera liquidez.

@@ -1,0 +1,23 @@
+# Fase 05: integración y validación
+
+Proyecto autorizado: `nrxzcgdmvyrzhijcygdk`, destinado a desarrollo. No usar datos financieros reales. No volver a ejecutar 001–003 ni 008.
+
+## Estado de migraciones
+
+En la Data API autenticada, las consultas a `onboarding_preferences` (007) y `operation_details` (009) devolvieron `PGRST205`. Esto **no demuestra** que falten en PostgreSQL: puede faltar exposición o actualización de caché. Consultar primero `009_preflight_solo_lectura.sql` en SQL Editor.
+
+007 depende de `auth.users`, `auth.uid()` y `finanza_core`. 009 depende de 001–003 y de `post_operation`; no depende de 007 ni altera la 008. Ambos scripts contienen una transacción y crean objetos nuevos; no son reejecutables. La 009 sigue siendo candidata: pasó pruebas aisladas con autenticación simulada, pero aún necesita revisión de seguridad, concurrencia real y validación Cloud. No aplicar a producción ni asumir que está lista para datos reales.
+
+## Verificación y aplicación controlada
+
+1. Abrir SQL Editor del proyecto de desarrollo `nrxzcgdmvyrzhijcygdk` y ejecutar únicamente `009_preflight_solo_lectura.sql`. Guardar el resultado.
+2. Si `tabla_007_existe` es falso, revisar el contenido de `007_perfiles_onboarding_dev.sql` y aplicarlo una sola vez. Si es verdadero, no volver a ejecutarlo; comprobar políticas, columnas y permisos existentes.
+3. No aplicar 009 hasta completar la revisión y las pruebas de concurrencia. Si todos los indicadores de 009 son falsos y se valida la candidata, ejecutar una sola vez el contenido completo de `009_detalle_movimientos_candidata.sql`. Si hay algún objeto existente, no reejecutar: investigar su estado y preparar una migración correctiva.
+4. Verificar RLS, propietarios y permisos efectivos: lectura y ejecución solo para `authenticated` según lo previsto; ninguna escritura directa de detalles y ningún permiso para `anon`. Comprobar que PostgREST identifica las funciones sin ampliar permisos a `anon`.
+5. Ejecutar `node --env-file=.env tests/phase03-supabase.mjs` para 007 y `node --env-file=.env tests/phase05-details-cloud.mjs` para 009. La segunda prueba comprueba disponibilidad antes de crear datos y después conserva espacios, cuenta, categoría, contacto y movimiento sintéticos.
+
+La consulta previa y los scripts SQL no contienen credenciales. No compartir contraseñas, claves privadas ni resultados con información sensible por chat. La reversión de una migración sobre datos requiere un plan revisado; no eliminar objetos o datos para reintentar.
+
+## Avance de interfaz
+
+Se prepararon la asociación transaccional de categoría, contacto, fuente y notas, y los filtros combinados mediante RPC. Si 009 no está disponible, la interfaz oculta las asociaciones y los filtros que dependen de ella. La ficha de contacto muestra obligaciones y sus asientos reales, y una lista de abonos; tipos de contacto, ventas, compras, documentos, subcategorías y datos adicionales no cuentan con soporte verificado. Las funciones nuevas siguen pendientes de prueba de extremo a extremo Cloud y entre dispositivos.
