@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { DemoCalculators } from "./demo-calculators";
+import { prioritize } from "../lib/profile-experience";
 import { ResponsiveContainer, BarChart, Bar, XAxis, Tooltip } from "recharts";
 import { ChevronDown, ChevronRight, LayoutDashboard, WalletCards, CalendarDays, TrendingUp, Wrench, UserRound, Search, ArrowUpRight, Calculator, CheckCircle2, Target, Bot } from "lucide-react";
 
@@ -21,12 +22,14 @@ export function DemoNavigation({active,onNavigate}:{active:string;onNavigate:(na
   const selected=sectionFor(active)?.title;
   return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.map(({title,icon:Icon,items})=><button type="button" title={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
 }
-export function SectionNavigation({active,onNavigate}:{active:string;onNavigate:(name:string)=>void}) {
+export function SectionNavigation({active,onNavigate,priorities=[]}:{active:string;onNavigate:(name:string)=>void;priorities?:string[]}) {
   const section=sectionFor(active); if(!section || section.items.length<2)return null;
   const hidden=section.title==="Mi dinero"?["Ingresos","Gastos","Transferencias"]:[];
-  return <nav className="f23-tabs" aria-label={`Secciones de ${section.title}`}>{section.items.filter(item=>!hidden.includes(item)).map(item=><button type="button" key={item} aria-current={active===item || (item==="Movimientos"&&hidden.includes(active))?"page":undefined} onClick={()=>onNavigate(item)}>{displayName(item)}</button>)}</nav>;
+  const items=section.items.filter(item=>!hidden.includes(item));
+  const ordered=[items[0],...prioritize(items.slice(1),priorities,item=>item)];
+  return <nav className="f23-tabs" aria-label={`Secciones de ${section.title}`}>{ordered.map(item=><button type="button" key={item} aria-current={active===item || (item==="Movimientos"&&hidden.includes(active))?"page":undefined} onClick={()=>onNavigate(item)}>{displayName(item)}</button>)}</nav>;
 }
-export function SectionOverview({active,onNavigate,balance,income,expenses,reserved,debts,receivable,payable}:{active:string;onNavigate:(name:string)=>void;balance:number;income:number;expenses:number;reserved:number;debts:number;receivable:number;payable:number}) {
+export function SectionOverview({active,onNavigate,balance,income,expenses,reserved,debts,receivable,payable,priorities=[]}:{active:string;onNavigate:(name:string)=>void;balance:number;income:number;expenses:number;reserved:number;debts:number;receivable:number;payable:number;priorities?:string[]}) {
  const fmt=(value:number)=>new Intl.NumberFormat("es-CO",{style:"currency",currency:"COP",maximumFractionDigits:0}).format(value);
  const content:Record<string,{title:string;description:string;stats:[string,string][];links:[string,string,string][]}>={
  "Mi dinero":{title:"Tu dinero en un solo lugar",description:"Consulta tus cuentas y organiza tus movimientos de ejemplo.",stats:[["Saldo líquido",fmt(balance)],["Ingresos del período",fmt(income)],["Gastos del período",fmt(expenses)]],links:[["Movimientos","Consulta y filtra tu actividad.","Movimientos"],["Cuentas","Revisa y administra tus cuentas.","Cuentas"],["Contactos","Personas, clientes y proveedores.","Clientes y proveedores"],["Transferir dinero","Mueve dinero entre tus cuentas.","Transferencias"]]},
@@ -35,7 +38,7 @@ export function SectionOverview({active,onNavigate,balance,income,expenses,reser
  "Herramientas":{title:"Herramientas para decidir mejor",description:"Calcula, aprende y consulta tus informes de demostración.",stats:[],links:[["Calculadoras financieras","Simula ahorros y préstamos.","Calculadoras financieras"],["Archivo de documentos","Explora documentos de ejemplo.","Archivo de documentos"],["Informes","Consulta y exporta el resumen demo.","Informes"],["Academia financiera","Aprende a tu ritmo.","Academia financiera"]]},
  "Mi cuenta":{title:"Tu espacio, a tu manera",description:"Administra tu perfil y tus preferencias de demostración.",stats:[],links:[["Mi perfil","Selecciona tu perfil de ejemplo.","Mi perfil"],["Configuración","Apariencia, privacidad y preferencias.","Configuración"],["Suscripción","Consulta el plan de referencia.","Suscripción"],["Referidos","Conoce la propuesta de referidos.","Referidos"],["Solicitar mejoras","Explora el canal de sugerencias.","Solicitar mejoras"],["Ayuda y soporte","Encuentra orientación.","Ayuda y soporte"]]}
  };const data=content[active];if(!data)return null;
- return <section className="f23-overview"><div className="f2-module-head"><span>DEMOSTRACIÓN</span><h2>{data.title}</h2><p>{data.description}</p></div>{data.stats.length>0&&<div className="f2-stats">{data.stats.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}<div className="f23-cards">{data.links.map(([title,description,target])=><button key={target} onClick={()=>onNavigate(target)}><span><b>{title}</b><small>{description}</small></span><ArrowUpRight size={19}/></button>)}</div></section>;
+  return <section className="f23-overview"><div className="f2-module-head"><span>DEMOSTRACIÓN</span><h2>{data.title}</h2><p>{data.description}</p></div>{data.stats.length>0&&<div className="f2-stats">{data.stats.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}<div className="f23-cards">{prioritize(data.links,priorities,item=>item[2]).map(([title,description,target])=><button key={target} onClick={()=>onNavigate(target)}><span><b>{title}</b><small>{description}</small></span><ArrowUpRight size={19}/></button>)}</div></section>;
 }
 
 type Row={name:string; detail:string; value:string; status:string};
