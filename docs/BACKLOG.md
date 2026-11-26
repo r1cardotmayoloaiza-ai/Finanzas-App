@@ -6,6 +6,8 @@ Punto de restauración local `respaldo-antes-fase-05-20261126`, commit `2935410`
 
 Pendientes: filtros por cuenta, importe, contacto y categoría; ficha completa de contacto y asociación estructurada de ingresos y gastos; roles, edición y archivo de contactos/categorías/cuentas; subcategorías; historial y vencimientos de obligaciones; recuperación de formularios y detalles de reversión; todos los casos de aceptación, persistencia entre navegadores y los pendientes de fases previas. No se ha realizado ninguna migración nueva. No declarar cerrada la Fase 05 ni activar la Fase 06.
 
+Se preparó `009_detalle_movimientos_candidata.sql` para asociar categorías, contactos y datos adicionales a ingresos y gastos mediante un RPC atómico. `tests/phase05-detail-sql.mjs` comprobó idempotencia, referencias, aislamiento y permisos en PostgreSQL embebido con autenticación simulada. No está aplicada en finanza-dev: requiere revisión, pruebas de concurrencia con conexiones independientes y validación real antes de utilizarla desde la interfaz.
+
 ## Fase 04 — estado verificado 26 de noviembre de 2026
 
 La migración 008 está aplicada en finanza-dev. La prueba Cloud con usuarios sintéticos verificó aislamiento RLS, denegación de escritura directa y acceso anónimo, confirmación cruzada denegada, confirmaciones simultáneas idempotentes y un único asiento. Los datos sintéticos de la prueba permanecen en el proyecto de desarrollo. El acceso privado, lectura de ingresos esperados y recarga del resumen se comprobaron en navegador local; la creación y confirmación desde el formulario y la persistencia entre dispositivos siguen pendientes de comprobar.
