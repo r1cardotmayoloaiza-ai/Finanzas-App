@@ -1,5 +1,11 @@
 # Backlog por prioridad
 
+## Fase 05 — en curso
+
+Punto de restauración local `respaldo-antes-fase-05-20261126`, commit `2935410`. Rama de trabajo `fase-05-movimientos-contactos`. Se añadió historial privado paginado y filtros de fecha, tipo y concepto; detalle de asientos; tipos de cuentas admitidos; fecha en operaciones; y vínculo opcional de contacto al crear una obligación mediante la función existente. Pruebas en finanza-dev con datos sintéticos confirmaron aislamiento de contactos entre usuarios y espacios y operaciones básicas desde navegador. El historial se probó con búsqueda y tamaño móvil. El saldo de tarjetas no se considera liquidez.
+
+Pendientes: filtros por cuenta, importe, contacto y categoría; ficha completa de contacto y asociación estructurada de ingresos y gastos; roles, edición y archivo de contactos/categorías/cuentas; subcategorías; historial y vencimientos de obligaciones; recuperación de formularios y detalles de reversión; todos los casos de aceptación, persistencia entre navegadores y los pendientes de fases previas. No se ha realizado ninguna migración nueva. No declarar cerrada la Fase 05 ni activar la Fase 06.
+
 ## Fase 04 — estado verificado 26 de noviembre de 2026
 
 La migración 008 está aplicada en finanza-dev. La prueba Cloud con usuarios sintéticos verificó aislamiento RLS, denegación de escritura directa y acceso anónimo, confirmación cruzada denegada, confirmaciones simultáneas idempotentes y un único asiento. Los datos sintéticos de la prueba permanecen en el proyecto de desarrollo. El acceso privado, lectura de ingresos esperados y recarga del resumen se comprobaron en navegador local; la creación y confirmación desde el formulario y la persistencia entre dispositivos siguen pendientes de comprobar.
