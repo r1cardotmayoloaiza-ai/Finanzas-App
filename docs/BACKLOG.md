@@ -1,5 +1,9 @@
 # Backlog por prioridad
 
+## Perfiles en finanza-dev — estado actual
+
+La migración 007 fue aplicada y `tests/phase03-supabase.mjs` verificó persistencia, texto con acentos y aislamiento de lectura y actualización con dos usuarios sintéticos. No repetir 007. Quedan pendientes la validación completa del onboarding en navegador y entre dispositivos, y la migración 009 para asociaciones de movimientos.
+
 ## Cierre funcional 05 — en curso
 
 Se prepararon la asociación de movimientos a categoría y contacto mediante 009, filtros combinados con paginación y una ficha con obligaciones y abonos. La interfaz mantiene deshabilitados los campos y filtros dependientes de 009 si esta no está disponible. En PostgreSQL embebido, `tests/phase05-detail-sql.mjs` pasó pruebas sintéticas de relaciones, filtros, permisos, idempotencia y aislamiento con `auth.uid()` simulado. La consulta administrativa de solo lectura confirmó que 007 y 009 no están aplicadas y que la función del libro y 008 existen. Falta revisar y validar 009 y ejecutar las pruebas Cloud. `tests/phase05-contact-browser.mjs` comprobó creación de contacto y obligación y persistencia tras recarga con datos sintéticos. Ver `FASE_05_CIERRE.md`.
