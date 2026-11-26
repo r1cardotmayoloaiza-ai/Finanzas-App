@@ -1,5 +1,11 @@
 # Fase 04: cálculo y simulación
 
+## Estado verificado más reciente — 26 de noviembre de 2026
+
+La migración 008 se aplicó en el proyecto exclusivo de desarrollo `nrxzcgdmvyrzhijcygdk`; SQL Editor informó éxito. La prueba real `tests/phase04-expected-supabase.mjs` autenticó dos usuarios sintéticos y verificó la creación del ingreso sin asientos, aislamiento RLS, denegación de escritura directa y acceso anónimo, denegación de confirmación cruzada, dos confirmaciones simultáneas con la misma clave y rechazo de reutilización de la clave para otro ingreso. Se verificó un único asiento por 12.345 COP sintéticos. Los registros de prueba permanecen en desarrollo.
+
+La prueba de navegador local confirmó acceso privado, lectura de ingresos esperados y recarga del resumen; no probó todavía crear o confirmar desde el formulario ni persistencia entre dispositivos. Reservas, compromisos con vencimiento y metas comerciales siguen sin conexión privada. La prueba Cloud tampoco acredita todos los casos de concurrencia, recuperación tras interrupción del cliente o reversión. Los apartados históricos inferiores describen estados anteriores.
+
 La rama parte del commit `e59e20b` de `fase-03-perfiles-personalizacion`, que conserva el estado anterior como punto de restauración. Las fases anteriores siguen abiertas y no se deben usar datos reales.
 
 ## Reglas implementadas en el motor
@@ -28,3 +34,5 @@ Para avanzar en desarrollo: en Supabase SQL Editor, verificar primero que el pro
 La pantalla privada calcula las cuentas por cobrar y pagar sumando los asientos de obligaciones existentes por espacio. Estas obligaciones no tienen fecha de vencimiento en el esquema central, y el producto aún no tiene reservas verificadas: no se deben tratar como pagos próximos ni descontar del saldo como si fueran compromisos con fecha. La interfaz marca los módulos faltantes; los cálculos de disponible de la demostración siguen siendo simulados.
 
 Validación adicional: `tests/phase04-private-read.mjs` inició sesión con el usuario sintético A en finanza-dev, verificó la lectura del resumen de obligaciones y la recarga sin registrar operaciones. No prueba la aplicación de 008, la integridad de ventas ni persistencia de planificación. El simulador de demostración se abrió y probó en navegador como desplegable de la tarjeta principal; su escenario continúa siendo independiente y no persistente.
+
+Comprobación posterior en finanza-dev: una consulta con las columnas de `expected_incomes` devolvió `PGRST205` y la función `create_expected_income` devolvió `PGRST202`; no están disponibles en la caché de PostgREST. Una consulta HEAD previa devolvió una señal engañosa y no debe emplearse como prueba de existencia. La prueba anterior dejó un espacio y una cuenta sintéticos, sin ingreso ni asiento. La CLI no dispone de acceso administrativo. La candidata 008 mantiene la serialización por espacio antes de comprobar la clave; aún necesita revisión, pruebas de concurrencia con conexiones reales y verificación Cloud. La prueba Cloud incorpora un preflight que falla antes de crear datos si tabla o función no están disponibles.

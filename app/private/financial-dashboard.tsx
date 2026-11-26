@@ -21,28 +21,34 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
   const supabase=useMemo(()=>createBrowserClient(url,publicKey),[url,publicKey]);
   const [workspace,setWorkspace]=useState<string>(""); const [accounts,setAccounts]=useState<Account[]>([]); const [entries,setEntries]=useState<Entry[]>([]); const [operations,setOperations]=useState<Operation[]>([]);
   const [obligations,setObligations]=useState<Obligation[]|null>(null); const [obligationEntries,setObligationEntries]=useState<ObligationEntry[]>([]);
-  const [message,setMessage]=useState(""); const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState(""); const [loading,setLoading]=useState(true); const [loadError,setLoadError]=useState(false); const [busy,setBusy]=useState(false);
   const pendingMovement=useRef<{signature:string;key:string}|null>(null);
-  const load=useCallback(async()=>{setLoading(true);setMessage("");const db=supabase.schema('finanza_core');
+  const loadVersion=useRef(0);
+  const load=useCallback(async()=>{const version=++loadVersion.current;setLoading(true);setLoadError(false);setMessage("");const db=supabase.schema('finanza_core');
     setObligations(null);const spaces=await db.from('workspaces').select('id').order('created_at').limit(1);
-    if(spaces.error){setMessage('No fue posible cargar tu espacio. Inténtalo nuevamente.');setLoading(false);return;}
+    if(version!==loadVersion.current)return;
+    if(spaces.error){setMessage('No fue posible cargar tu espacio. Inténtalo nuevamente.');setLoadError(true);setLoading(false);return;}
     const id=spaces.data?.[0]?.id as string|undefined; if(!id){setWorkspace('');setLoading(false);return;} setWorkspace(id);
-    const [ac,op]=await Promise.all([db.from('accounts').select('id,name,kind').eq('workspace_id',id).eq('archived',false).order('name'),db.from('operations').select('id,kind,description,occurred_on').eq('workspace_id',id).order('created_at',{ascending:false}).limit(20)]);
-    if(ac.error||op.error){setMessage('No fue posible cargar tus cuentas o movimientos.');setLoading(false);return;}
+    const ac:Account[]=[];let accountsError=false;
+    for(let offset=0;;offset+=500){const page=await db.from('accounts').select('id,name,kind').eq('workspace_id',id).eq('archived',false).order('id').range(offset,offset+499);if(version!==loadVersion.current)return;if(page.error){accountsError=true;break}ac.push(...(page.data as Account[]));if(page.data.length<500)break}
+    const op=await db.from('operations').select('id,kind,description,occurred_on').eq('workspace_id',id).order('created_at',{ascending:false}).limit(20);
+    if(version!==loadVersion.current)return;
+    if(accountsError||op.error){setMessage('No fue posible cargar tus cuentas o movimientos.');setLoadError(true);setLoading(false);return;}
     const all:Entry[]=[]; let offset=0; let readError=false;
-    while(true){const page=await db.from('entries').select('account_id,amount_cop').eq('workspace_id',id).order('id').range(offset,offset+499);if(page.error){readError=true;break;}all.push(...(page.data as Entry[]));if(page.data.length<500)break;offset+=500;}
-    if(readError){setMessage('No fue posible calcular los saldos completos.');setLoading(false);return;}
-    setAccounts(ac.data as Account[]);setOperations(op.data as Operation[]);setEntries(all);
+    while(true){const page=await db.from('entries').select('account_id,amount_cop').eq('workspace_id',id).order('id').range(offset,offset+499);if(version!==loadVersion.current)return;if(page.error){readError=true;break;}all.push(...(page.data as Entry[]));if(page.data.length<500)break;offset+=500;}
+    if(readError){setMessage('No fue posible calcular los saldos completos.');setLoadError(true);setLoading(false);return;}
+    setAccounts(ac);setOperations(op.data as Operation[]);setEntries(all);
     const debts:Obligation[]=[];const debtEntries:ObligationEntry[]=[];let debtError=false;
-    for(let offset=0;;offset+=500){const page=await db.from('obligations').select('id,kind,description').eq('workspace_id',id).order('id').range(offset,offset+499);if(page.error){debtError=true;break}debts.push(...(page.data as Obligation[]));if(page.data.length<500)break}
-    if(!debtError)for(let offset=0;;offset+=500){const page=await db.from('obligation_entries').select('obligation_id,principal_cop').eq('workspace_id',id).order('id').range(offset,offset+499);if(page.error){debtError=true;break}debtEntries.push(...(page.data as ObligationEntry[]));if(page.data.length<500)break}
+    for(let offset=0;;offset+=500){const page=await db.from('obligations').select('id,kind,description').eq('workspace_id',id).order('id').range(offset,offset+499);if(version!==loadVersion.current)return;if(page.error){debtError=true;break}debts.push(...(page.data as Obligation[]));if(page.data.length<500)break}
+    if(!debtError)for(let offset=0;;offset+=500){const page=await db.from('obligation_entries').select('obligation_id,principal_cop').eq('workspace_id',id).order('id').range(offset,offset+499);if(version!==loadVersion.current)return;if(page.error){debtError=true;break}debtEntries.push(...(page.data as ObligationEntry[]));if(page.data.length<500)break}
     if(!debtError){setObligations(debts);setObligationEntries(debtEntries)}setLoading(false);
   },[supabase]);
-  useEffect(()=>{void load();const handler=()=>void load();window.addEventListener('finanza:refresh',handler);return()=>window.removeEventListener('finanza:refresh',handler)},[load]);
+  useEffect(()=>{void load();const handler=()=>void load();window.addEventListener('finanza:refresh',handler);return()=>{++loadVersion.current;window.removeEventListener('finanza:refresh',handler)}},[load]);
   async function createWorkspace(){setBusy(true);const r=await supabase.schema('finanza_core').rpc('create_workspace',{p_name:'Mis finanzas'});if(r.error)setMessage('No fue posible crear el espacio.');else{await load();window.dispatchEvent(new Event('finanza:refresh'));}setBusy(false);}
   async function createAccount(form:FormData){const name=String(form.get('name')||'').trim();if(!name)return;setBusy(true);const r=await supabase.schema('finanza_core').rpc('create_account',{p_workspace:workspace,p_name:name,p_kind:'cash'});if(r.error)setMessage('No fue posible crear la cuenta.');else{await load();window.dispatchEvent(new Event('finanza:refresh'));}setBusy(false);}
   async function addMovement(form:FormData){const amount=Number(form.get('amount'));const description=String(form.get('description')||'').trim();const account=String(form.get('account')||'');const kind=String(form.get('kind')||'');if(!Number.isSafeInteger(amount)||amount<=0||!description||!account||!['income','expense'].includes(kind)){setMessage('Completa los datos con un valor entero positivo.');return;}setBusy(true);const date=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const signature=JSON.stringify([workspace,kind,account,amount,date,description]);if(pendingMovement.current?.signature!==signature)pendingMovement.current={signature,key:crypto.randomUUID()};const r=await supabase.schema('finanza_core').rpc('post_operation',{p_workspace:workspace,p_key:pendingMovement.current.key,p_kind:kind,p_account:account,p_amount:amount,p_date:date,p_description:description});if(r.error)setMessage('No se pudo registrar el movimiento. Comprueba tu conexión antes de reintentar.');else{pendingMovement.current=null;await load();window.dispatchEvent(new Event('finanza:refresh'));}setBusy(false);}
   if(loading)return <div className="fin-loading" role="status">Preparando tu espacio financiero…</div>;
+  if(loadError)return <div className="fin-panel" role="alert"><p>{message}</p><button className="fin-primary" onClick={()=>void load()}>Reintentar</button></div>;
   const liquidAccounts=accounts.filter(a=>a.kind!=="credit_card");
   const accountBalance=(id:string)=>entries.filter(e=>e.account_id===id).reduce((sum,e)=>sum+Number(e.amount_cop),0);
   const liquid=liquidAccounts.reduce((sum,a)=>sum+accountBalance(a.id),0);

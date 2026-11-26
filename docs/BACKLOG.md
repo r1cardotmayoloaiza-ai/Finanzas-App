@@ -1,5 +1,11 @@
 # Backlog por prioridad
 
+## Fase 04 — estado verificado 26 de noviembre de 2026
+
+La migración 008 está aplicada en finanza-dev. La prueba Cloud con usuarios sintéticos verificó aislamiento RLS, denegación de escritura directa y acceso anónimo, confirmación cruzada denegada, confirmaciones simultáneas idempotentes y un único asiento. Los datos sintéticos de la prueba permanecen en el proyecto de desarrollo. El acceso privado, lectura de ingresos esperados y recarga del resumen se comprobaron en navegador local; la creación y confirmación desde el formulario y la persistencia entre dispositivos siguen pendientes de comprobar.
+
+Permanecen pendientes la persistencia e integración de reservas, compromisos con vencimiento, planificación y metas comerciales, el cálculo de disponible real y sus pruebas integrales. También faltan pruebas adicionales de concurrencia y recuperación de errores, y los pendientes de las fases anteriores. No iniciar Fase 05 ni usar datos financieros reales hasta completar los controles correspondientes.
+
 ## Fase 02 — avance visual
 
 La vista privada cuenta con nueva navegación, registro rápido, preferencias de tema y tamaño, ocultación visual de importes y adaptación móvil. La demostración pública recibió un ajuste visual y continúa identificada como demostración. Este trabajo no cierra la fase 01.1 ni habilita el uso con datos financieros reales.

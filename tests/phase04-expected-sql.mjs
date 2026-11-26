@@ -12,9 +12,12 @@ try{
  assert.equal((await db.query('select * from finanza_core.entries')).rows.length,0,'esperado no crea dinero');
  await db.query(`select finanza_core.create_expected_income($1,$2,$3,'Pago de prueba',1000,current_date+10)`,[id,w,account]);
  await assert.rejects(db.query(`select finanza_core.create_expected_income($1,$2,$3,'Diferente',1000,current_date+10)`,[id,w,account]));
+ const other='30000000-0000-4000-8000-000000000002';
+ await db.query(`select finanza_core.create_expected_income($1,$2,$3,'Pago de prueba',1000,current_date+10)`,[other,w,account]);
  const first=await db.query(`select finanza_core.confirm_expected_income($1,$2,$3,current_date) as id`,[id,w,key]);
  const again=await db.query(`select finanza_core.confirm_expected_income($1,$2,$3,current_date) as id`,[id,w,key]);
  assert.equal(first.rows[0].id,again.rows[0].id);assert.equal((await db.query('select * from finanza_core.entries')).rows.length,1);
+ await assert.rejects(db.query(`select finanza_core.confirm_expected_income($1,$2,$3,current_date)`,[other,w,key]),'no reutilizar una clave entre ingresos');
  await assert.rejects(db.query(`select finanza_core.confirm_expected_income($1,$2,gen_random_uuid(),current_date)`,[id,w]));
  await db.query(`select finanza_core.post_operation($1,gen_random_uuid(),'reversal',null,null,current_date,'Reversión de prueba',null,null,0,$2)`,[w,first.rows[0].id]);
  assert.equal(Number((await db.query('select sum(amount_cop) as total from finanza_core.entries')).rows[0].total),0,'reversión conserva conciliación');

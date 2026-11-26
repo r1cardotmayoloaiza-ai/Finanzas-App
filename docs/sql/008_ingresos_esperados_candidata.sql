@@ -1,4 +1,4 @@
--- CANDIDATA para finanza-dev. NO APLICAR hasta revisión y pruebas reales.
+-- Aplicada en finanza-dev el 26 de noviembre de 2026. No ejecutar nuevamente.
 -- Depende de 001 y 002. No modifica funciones previas ni abre escrituras directas.
 begin;
 create table finanza_core.expected_incomes (
@@ -38,6 +38,9 @@ language plpgsql security definer set search_path=pg_catalog,finanza_core,auth,p
 declare u uuid:=auth.uid(); item finanza_core.expected_incomes%rowtype; op uuid;
 begin
  if u is null or p_key is null or p_date is null then raise exception 'No autorizado' using errcode='42501'; end if;
+ -- Mismo orden que post_operation: serializa por espacio antes de comprobar la clave.
+ perform 1 from finanza_core.workspaces where id=p_workspace and owner_id=u for update;
+ if not found then raise exception 'No autorizado' using errcode='42501'; end if;
  select * into item from finanza_core.expected_incomes where id=p_id and workspace_id=p_workspace and owner_id=u for update;
  if not found then raise exception 'No autorizado' using errcode='42501'; end if;
  if item.operation_id is not null then
