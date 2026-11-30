@@ -1,4 +1,4 @@
-> Fase 06.1: vista compartida de obligaciones, historial de capital y simulación proyectada disponibles en demo y lectura privada; faltan migraciones 010/011, seguridad Cloud, cuotas, tarjetas y completar integración de formularios, fechas y dashboard. Ver FASE_06.md.
+> Fase 06.1: vista compartida de obligaciones, historial de capital y simulación proyectada disponibles en demo y lectura privada. La ficha está preparada para leer el original declarado de 010; 011 incluye una primera corrección de cronología probada de forma aislada. Faltan aplicar y verificar 010/011 en Cloud, pruebas de concurrencia real, cuotas, tarjetas y completar integración de formularios, fechas y dashboard. Ver FASE_06.md.
 
 > Fase 06 en curso: preparada 010 para saldos históricos sin caja y formulario condicionado a su disponibilidad; no aplicada ni verificada en Cloud. Cálculos puros de tasas, amortización y progreso con pruebas aisladas; no son planes reales. Pendientes pago solo de intereses, intereses recibidos, cargos, cuotas reales, tarjetas, dashboard y calendario integrados, seguridad Cloud, navegador y Preview. Ver FASE_06.md.
 

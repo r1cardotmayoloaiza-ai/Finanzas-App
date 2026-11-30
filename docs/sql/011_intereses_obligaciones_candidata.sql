@@ -14,6 +14,40 @@ revoke all on finanza_core.obligation_interest from public,anon,authenticated;
 grant select on finanza_core.obligation_interest to authenticated;
 create index obligation_interest_obligation_idx on finanza_core.obligation_interest(workspace_id,owner_id,obligation_id);
 
+-- La función del libro original desconoce esta tabla. Estos controles se ejecutan
+-- también al usar el RPC anterior y evitan alterar retroactivamente la historia.
+create function finanza_internal06.guard_interest_history() returns trigger
+language plpgsql security definer set search_path='' as $$
+declare v_date date; v_kind text;
+begin
+ if tg_table_name='obligation_entries' then
+  select occurred_on,kind into v_date,v_kind
+    from finanza_core.operations where id=new.operation_id and workspace_id=new.workspace_id and owner_id=new.owner_id;
+  if exists(select 1 from finanza_core.obligation_interest i
+      join finanza_core.operations io on io.id=i.operation_id and io.workspace_id=i.workspace_id and io.owner_id=i.owner_id
+      where i.obligation_id=new.obligation_id and i.workspace_id=new.workspace_id and i.owner_id=new.owner_id and io.occurred_on>v_date) then
+   raise exception 'La fecha precede a intereses registrados para la obligación';
+  end if;
+  if v_kind='reversal' and new.principal_cop<0 and
+     coalesce((select sum(e.principal_cop) from finanza_core.obligation_entries e where e.obligation_id=new.obligation_id and e.workspace_id=new.workspace_id and e.owner_id=new.owner_id),0)+new.principal_cop=0 and
+     exists(select 1 from finanza_core.obligation_interest i where i.obligation_id=new.obligation_id and i.workspace_id=new.workspace_id and i.owner_id=new.owner_id and not exists
+       (select 1 from finanza_core.operations r where r.reverses_id=i.operation_id and r.workspace_id=i.workspace_id and r.owner_id=i.owner_id and r.occurred_on<=v_date)) then
+   raise exception 'Revierte primero los intereses asociados a la obligación';
+  end if;
+ else
+  if new.kind='reversal' and exists(select 1 from finanza_core.obligation_interest i
+      join finanza_core.obligation_entries e on e.obligation_id=i.obligation_id and e.workspace_id=i.workspace_id and e.owner_id=i.owner_id
+      join finanza_core.operations o on o.id=e.operation_id and o.workspace_id=e.workspace_id and o.owner_id=e.owner_id
+      where i.operation_id=new.reverses_id and i.workspace_id=new.workspace_id and i.owner_id=new.owner_id and o.occurred_on>new.occurred_on) then
+   raise exception 'La reversión precede a movimientos posteriores de la obligación';
+  end if;
+ end if;
+ return new;
+end $$;
+revoke all on function finanza_internal06.guard_interest_history() from public,anon,authenticated;
+create trigger obligation_entry_interest_history before insert on finanza_core.obligation_entries for each row execute function finanza_internal06.guard_interest_history();
+create trigger interest_reversal_history before insert on finanza_core.operations for each row execute function finanza_internal06.guard_interest_history();
+
 -- SECURITY DEFINER es necesario para registrar la relación de interés sin permitir escritura directa.
 -- La operación de caja se realiza mediante la función financiera existente y se revierte con ella.
 create function finanza_internal06.post_obligation_interest(p_workspace uuid,p_key uuid,p_obligation uuid,p_account uuid,p_amount bigint,p_date date,p_description text)

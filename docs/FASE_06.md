@@ -1,5 +1,15 @@
 # Fase 06: avances y límites
 
+## Continuación: revisión de 010 y 011
+
+En `nrxzcgdmvyrzhijcygdk`, la comprobación de solo lectura confirmó las dependencias básicas y la ausencia del esquema interno 06 y los objetos 010. La consulta complementaria confirmó RLS en las cuatro tablas básicas revisadas, sin escritura directa para `authenticated` ni acceso de `anon` a dichas tablas. El libro es `SECURITY DEFINER`, de `postgres`, con `search_path` explícito; `anon` no lo ejecuta y `authenticated` sí. Esto no prueba por sí solo las demás políticas.
+
+La candidata 011 incorpora controles para impedir reversiones que dejen intereses activos sin obligación y operaciones retroactivas inconsistentes. Las pruebas de PostgreSQL embebido incluyen fechas, reversiones, aislamiento simulado y ausencia de cambios tras errores. **No equivalen a validación de Supabase Cloud ni de concurrencia con conexiones independientes.** 010 y 011 no se han aplicado.
+
+El procedimiento `sql/010_contencion_no_destructiva.sql` deshabilita la escritura de 010 sin borrar registros si se detecta un problema; no sustituye una copia de seguridad. La transacción de 010 revierte errores antes de `COMMIT`, pero no recupera cambios ajenos. Tras aplicar 010 y verificar sus permisos, ejecutar `node --env-file=.env --env-file=.env.local tests/phase06-opening-cloud.mjs` con las variables locales existentes: crea registros sintéticos persistentes en finanza-dev y comprueba reintentos simultáneos, caja, abonos, reversión y aislamiento. No aplicar 011 hasta completar su revisión y pruebas reales.
+
+La ficha privada está preparada para leer el valor original de `obligation_openings` cuando exista. El importe previo declarado no se interpreta como historial comprobado de pagos. Si 010 aún no existe, la ficha sigue funcionando sin ese dato; otros errores de lectura no se ocultan.
+
 Base: `362d4b6`, respaldo Git `respaldo-fase-05-362d4b6`, rama `fase-06-deudas-prestamos-abonos`. No usar datos reales ni producción.
 
 ## Preparado, no aplicado
