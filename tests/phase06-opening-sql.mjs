@@ -1,0 +1,33 @@
+import { PGlite } from '../node_modules/.finanza-pg/node_modules/@electric-sql/pglite/dist/index.js';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const db = new PGlite();
+const a='00000000-0000-4000-8000-000000000001', b='00000000-0000-4000-8000-000000000002';
+const w='10000000-0000-4000-8000-000000000001', other='10000000-0000-4000-8000-000000000002', key='50000000-0000-4000-8000-000000000001';
+try {
+ await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key); insert into auth.users values('${a}'),('${b}'); create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; grant usage on schema auth to authenticated,anon; grant execute on function auth.uid() to authenticated,anon;`);
+ for(const f of ['001_core.sql','002_operaciones.sql','003_catalogos_auditoria.sql','010_obligaciones_existentes_candidata.sql']) await db.exec(await readFile('docs/sql/'+f,'utf8'));
+ await db.exec(`insert into finanza_core.workspaces(id,owner_id,name) values('${w}','${a}','A'),('${other}','${b}','B'); insert into finanza_core.accounts(id,workspace_id,owner_id,name,kind) values('20000000-0000-4000-8000-000000000001','${w}','${a}','Cuenta','cash'); set role authenticated; select set_config('request.jwt.claim.sub','${a}',false);`);
+ const sql=`select finanza_core.create_existing_obligation($1,$2,'payable','Préstamo previo',null,10000000,6000000,current_date,'Saldo declarado') as id`;
+ const first=await db.query(sql,[w,key]), retry=await db.query(sql,[w,key]); assert.equal(first.rows[0].id,retry.rows[0].id);
+ assert.equal((await db.query('select * from finanza_core.entries')).rows.length,0,'no debe crear liquidez');
+ assert.equal(Number((await db.query('select sum(principal_cop) as balance from finanza_core.obligation_entries')).rows[0].balance),6000000);
+ assert.equal((await db.query('select * from finanza_core.audit_events')).rows.length,1);
+ await assert.rejects(db.query(sql.replace('6000000','5000000'),[w,key]));
+ await assert.rejects(db.query(sql,[other,key]));
+ await assert.rejects(db.query(sql.replace('6000000','11000000'),[w,'50000000-0000-4000-8000-000000000002']));
+ await assert.rejects(db.query('update finanza_core.obligation_openings set original_cop=1'));
+ const account='20000000-0000-4000-8000-000000000001';
+ await assert.rejects(db.query(`select finanza_core.post_operation($1,gen_random_uuid(),'debt_payment',$2,6000001,current_date,'Exceso',null,$3,0,null)`,[w,account,first.rows[0].id]));
+ const payment=await db.query(`select finanza_core.post_operation($1,gen_random_uuid(),'debt_payment',$2,1200000,current_date,'Abono',null,$3,200000,null) as id`,[w,account,first.rows[0].id]);
+ assert.equal(Number((await db.query('select sum(principal_cop) as balance from finanza_core.obligation_entries')).rows[0].balance),5000000);
+ await db.query(`select finanza_core.post_operation($1,gen_random_uuid(),'reversal',null,null,current_date,'Reversión abono',null,null,0,$2)`,[w,payment.rows[0].id]);
+ const op=(await db.query('select operation_id from finanza_core.obligation_openings')).rows[0].operation_id;
+ await db.query(`select finanza_core.post_operation($1,gen_random_uuid(),'reversal',null,null,current_date,'Reversión',null,null,0,$2)`,[w,op]);
+ assert.equal(Number((await db.query('select sum(principal_cop) as balance from finanza_core.obligation_entries')).rows[0].balance),0);
+ assert.equal(Number((await db.query('select coalesce(sum(amount_cop),0) as balance from finanza_core.entries')).rows[0].balance),0);
+ await db.exec(`select set_config('request.jwt.claim.sub','${b}',false)`); assert.equal((await db.query('select * from finanza_core.obligation_openings')).rows.length,0); await assert.rejects(db.query(sql,[w,key]));
+ await db.exec(`select set_config('request.jwt.claim.sub','',false)`); await assert.rejects(db.query(sql,[w,key]));
+ await db.exec('reset role; set role anon'); await assert.rejects(db.query(sql,[w,key]));
+ console.log('OK: saldo histórico sin caja, idempotencia, reversión, auditoría y aislamiento (PostgreSQL embebido; auth simulado).');
+} finally { await db.close(); }
