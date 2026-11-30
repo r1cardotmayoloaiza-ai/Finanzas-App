@@ -13,6 +13,7 @@ import {experienceFor} from "../lib/profile-experience";
 import { DemoAcademy } from "./demo-academy";
 import { DemoDocuments } from "./demo-documents";
 import { DemoSales } from "./demo-sales";
+import { ObligationsView } from "./obligations-view";
 import { DemoPlanning } from "./demo-planning";
 import { Area, AreaChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Bell, Bot, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, CreditCard, Download, FileText, Goal, LayoutDashboard, Menu, Plus, ReceiptText, Settings, Target, TrendingDown, TrendingUp, WalletCards, X, Trash2, ArrowUpRight, Pencil } from "lucide-react";
@@ -91,7 +92,7 @@ export default function Finanza() {
       {active === "Cuentas" && <Accounts accounts={accounts} onAdd={()=>{setEditingItem(null);setModal("account")}} onEdit={(a:Account)=>{setEditingItem(a);setModal("account")}}/>}
       {active === "Presupuestos" && <Budgets budgets={budgets} txs={periodTxs} onAdd={()=>{setEditingItem(null);setModal("budget")}} onEdit={(b:Budget)=>{setEditingItem(b);setModal("budget")}}/>}
       {active === "Ahorros" && <Goals goals={goals} onAdd={()=>{setEditingItem(null);setModal("goal")}} onEdit={(g:GoalItem)=>{setEditingItem(g);setModal("goal")}}/>}
-      {active === "Deudas" && <Debts debts={debts} onPay={(d:Debt)=>{setPaymentError("");setPayingDebt(d)}} onAdd={()=>{setEditingItem(null);setModal("debt")}} onEdit={(d:Debt)=>{setEditingItem(d);setModal("debt")}}/>}
+      {active === "Deudas" && <ObligationsView mode="demo" items={debts.map(d=>({id:d.id,name:d.creditor,kind:"payable" as const,original:d.initial,pending:d.pending,due:d.due,history:(d.payments||[]).map(p=>({id:p.id,date:p.date,label:"Abono de ejemplo",principal:p.principal,interest:p.interest}))}))} onPay={id=>{const d=debts.find(x=>x.id===id);if(d){setPaymentError("");setPayingDebt(d)}}} onAdd={()=>{setEditingItem(null);setModal("debt")}}/>}
       {active === "Informes" && <Reports pdf={pdf} csv={exportCsv} income={income} expenses={expenses}/>}
       {active === "Calendario" && <DemoCalendar txs={txs} debts={debts} onNavigate={setActive}/>}
       {active === "Recordatorios" && <DemoCommitments debts={debts} contacts={contacts} onNavigate={setActive}/>}
