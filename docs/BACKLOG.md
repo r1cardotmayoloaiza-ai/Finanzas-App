@@ -1,3 +1,5 @@
+> Estado actualizado de Fase 05: las migraciones 007, 008 y 009 ya están aplicadas en finanza-dev. Las pruebas Cloud de 009 verificaron RLS, aislamiento, concurrencia, idempotencia y conciliación; Chrome y Edge verificaron el flujo privado con usuarios sintéticos contra la aplicación local. Falta verificar el Preview y completar las capacidades no soportadas indicadas en `FASE_05_CIERRE.md`. Las anotaciones históricas inferiores reflejan el estado cuando se escribieron. No volver a ejecutar estas migraciones ni declarar cerrada la fase.
+
 # Backlog por prioridad
 
 ## Perfiles en finanza-dev — estado actual
