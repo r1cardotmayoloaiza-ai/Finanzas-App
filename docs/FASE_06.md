@@ -15,3 +15,5 @@ No ejecutar 010 de nuevo si ya existe alguno de sus objetos; se requiere una rev
 ## Pruebas
 
 `node tests/phase06-opening-sql.mjs`: creación histórica sin caja, reintentos, límites, pago parcial, reversión, auditoría, RLS y acceso anónimo en PostgreSQL embebido con auth simulado. `node --test tests/phase06-calculations.test.mjs`: tasas, planes y progreso. Las pruebas Cloud, navegador privado, entre dispositivos y concurrencia siguen pendientes. Persisten los pendientes de fases anteriores y el bloqueo de despliegue de Vercel por la atribución del commit.
+
+`node --env-file=.env tests/phase06-gated-browser.mjs`: Chrome inició y cerró sesión con usuario sintético y verificó que el formulario permanece deshabilitado cuando 010 no existe en finanza-dev. No es una prueba del formulario activo.
