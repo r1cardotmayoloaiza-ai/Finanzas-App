@@ -60,6 +60,8 @@ try {
  const early=(await db.query(`select finanza_core.create_existing_obligation($1,gen_random_uuid(),'payable','Cronología',null,200000,200000,current_date-3,null) as id`,[w])).rows[0].id;
  const earlyInterest=(await db.query(`select finanza_core.post_obligation_interest($1,gen_random_uuid(),$2,$3,1000,current_date-2,'Interés') as id`,[w,early,account])).rows[0].id;
  const earlyOpening=(await db.query('select operation_id from finanza_core.obligation_openings where obligation_id=$1',[early])).rows[0].operation_id;
+ await db.query(`select finanza_core.post_obligation_interest($1,gen_random_uuid(),$2,$3,1000,current_date-1,'Interés posterior')`,[w,early,account]);
+ await assert.rejects(db.query(`select finanza_core.post_operation($1,gen_random_uuid(),'reversal',null,null,current_date-2,'Reversión antes de interés posterior',null,null,0,$2)`,[w,earlyInterest]),/reversión precede a intereses/);
  await db.query(`select finanza_core.post_operation($1,gen_random_uuid(),'reversal',null,null,current_date,'Reversión de interés',null,null,0,$2)`,[w,earlyInterest]);
  await assert.rejects(db.query(`select finanza_core.post_operation($1,gen_random_uuid(),'reversal',null,null,current_date-1,'Reversión anterior',null,null,0,$2)`,[w,earlyOpening]),/Revierte primero los intereses/);
  await assert.rejects(db.query('delete from finanza_core.obligation_interest'));

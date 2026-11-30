@@ -41,6 +41,12 @@ begin
       where i.operation_id=new.reverses_id and i.workspace_id=new.workspace_id and i.owner_id=new.owner_id and o.occurred_on>new.occurred_on) then
    raise exception 'La reversión precede a movimientos posteriores de la obligación';
   end if;
+  if new.kind='reversal' and exists(select 1 from finanza_core.obligation_interest i
+      join finanza_core.obligation_interest later on later.obligation_id=i.obligation_id and later.workspace_id=i.workspace_id and later.owner_id=i.owner_id
+      join finanza_core.operations o on o.id=later.operation_id and o.workspace_id=later.workspace_id and o.owner_id=later.owner_id
+      where i.operation_id=new.reverses_id and i.workspace_id=new.workspace_id and i.owner_id=new.owner_id and o.occurred_on>new.occurred_on) then
+   raise exception 'La reversión precede a intereses posteriores de la obligación';
+  end if;
  end if;
  return new;
 end $$;
