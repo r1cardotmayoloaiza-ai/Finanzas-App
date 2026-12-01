@@ -44,7 +44,7 @@ export function SectionOverview({active,onNavigate,balance,income,expenses,reser
   const pension=profile==='Pensionado'&&active==='Organización financiera';
   const secondary=['Cuentas por cobrar','Cuentas por pagar'];
   const links=prioritize(data.links,pension?['Presupuestos','Recordatorios','Deudas',...priorities]:priorities,item=>item[2]);
-  const card=([title,description,target]:[string,string,string])=><button key={target} onClick={()=>onNavigate(target)}><span><b>{title}</b><small>{description}</small></span><ArrowUpRight size={19}/></button>;
+  const card=([title,description,target]:[string,string,string])=><button key={target} onClick={()=>onNavigate(target)}><div className="f23-card-top"><ArrowUpRight size={17}/></div><span><b>{title}</b><small>{description}</small></span></button>;
   const stats=pension?[["Deudas pendientes",fmt(debts)],["Gastos del período",fmt(expenses)],["Dinero reservado",fmt(reserved)]]:data.stats;
   return <section className="f23-overview"><div className="f2-module-head"><span>DEMOSTRACIÓN</span><h2>{data.title}</h2><p>{pension?'Revisa tus gastos, presupuestos y próximos compromisos.':data.description}</p></div>{stats.length>0&&<div className="f2-stats">{stats.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}<div className="f23-cards">{links.filter(item=>!pension||!secondary.includes(item[2])).map(card)}</div>{pension&&<details className="profile-extra-cards"><summary>Ver más opciones financieras</summary><div className="f23-cards">{links.filter(item=>secondary.includes(item[2])).map(card)}</div></details>}</section>;
 }
