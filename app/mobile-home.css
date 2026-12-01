@@ -81,3 +81,26 @@
 .f2-shell.f2-dark .custom-period label,.f2-shell.f2-dark .period-menu:after{color:#b8d9e0!important}
 .f2-shell.f2-dark .custom-period input{background:#183d4c!important;border-color:#47707b!important;color:#f1fbfc!important;color-scheme:dark}
 @media(max-width:700px){.f2-shell .period-switcher{height:48px!important}.f2-shell .period-main{min-width:138px!important}.f2-shell .period-menu{left:0;right:auto!important;width:min(316px,calc(100vw - 32px))!important}}
+
+/* La campana conserva su panel existente; el cierre del menú es único en móvil. */
+@media(max-width:700px){
+ .f2-shell .sidebar .f2-collapse{display:none!important}
+ .f2-shell .content>header>div:first-of-type{padding-right:48px;min-width:0}
+ .f2-shell .notification-wrap{position:absolute;top:16px;right:18px}
+ .f2-shell .header-actions .notification-wrap>.icon{display:flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:44px;padding:0;border-radius:14px;background:#eaf6f8;color:#126b7b;border-color:#c7e6eb}
+ .f2-shell .notification-menu{top:52px;right:0;width:min(350px,calc(100vw - 36px));max-height:min(70vh,550px);overflow:auto}
+ .f2-shell.f2-dark .header-actions .notification-wrap>.icon{background:#19394b;color:#d6f8f2;border-color:#31576a}
+}
+/* Los paneles de notificaciones son claros en ambos temas. */
+.f2-shell.f2-dark .notification-menu{color:#18354b}
+.f2-shell.f2-dark .notification-menu h3,.f2-shell.f2-dark .notification-menu b{color:#18354b!important}
+.f2-shell.f2-dark .notification-menu small{color:#52697a}
+.f2-shell.f2-dark .f2-stats>div:first-child strong{color:#b9e9f5!important}
+.f2-shell.f2-dark .f2-tabs button.selected{color:#7ee2d3!important;border-color:#55c9b5!important}
+.f2-shell.f2-dark .f2-module-head>span,.f2-shell.f2-dark .f2-overline{color:#94cbe4}
+.f2-shell.f2-dark .f2-calendar-grid button.outside{color:#a8b9ca!important}
+.f2-shell.f2-dark .demo-home{color:#e7f3fb}
+.f2-shell.f2-dark .f7-activity .f7-expense{color:#edf6ff!important}
+.f2-shell.f2-dark .f7-activity .f7-income{color:#7ee2b9!important}
+.f2-shell.f2-dark .demo-month-note b{color:#7ee2c8!important}
+.f2-shell.f2-dark .f2-category-row{color:#e7f3fb}
