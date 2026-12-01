@@ -7,6 +7,7 @@ import "./demo-redesign.css";
 import "./phase02-modules.css";
 import "./dashboard-refresh.css";
 import "./mobile-refresh.css";
+import "./mobile-home.css";
 
 export const metadata: Metadata = {
   title: `${appConfig.name} | Tus finanzas, claras`,
