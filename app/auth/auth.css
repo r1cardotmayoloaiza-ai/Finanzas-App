@@ -14,3 +14,15 @@
 @keyframes auth-rings-in{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
 @media(max-width:760px){.auth2-story{padding:24px 24px 28px}.auth2-story-content{padding-top:30px}.auth2-story h1{font-size:clamp(32px,9vw,42px)}.auth2-access{padding:28px 24px 42px}.auth2-back{margin-bottom:28px}}
 @media(prefers-reduced-motion:reduce){.auth2-story-content,.auth2-story:after{animation:none}}
+
+/* Azul luminoso y verde esmeralda, con círculos que flotan lentamente. */
+.auth2-story{background:linear-gradient(140deg,#073d73 0%,#087fbd 43%,#05934f 100%)}
+.auth2-story:after{border:2px solid #d0ffdd80;box-shadow:0 0 0 45px #a6ffb323,0 0 0 90px #a6ffb31c,0 0 0 135px #b1ffcb14;animation:auth-circle-float 9s ease-in-out infinite alternate}
+.auth2-story:before{content:"";position:absolute;right:8%;top:12%;width:170px;height:170px;border:1px solid #b2ffce50;border-radius:50%;background:#7df6a015;box-shadow:0 0 0 26px #a4ffc10c;pointer-events:none;animation:auth-circle-small 7s ease-in-out infinite alternate}
+.auth2-story h1 em{color:#b2ffc2}
+.auth2-submit{background:linear-gradient(110deg,#087fc5,#078b48)}
+.auth2-submit:hover{background:linear-gradient(110deg,#086ca9,#06763c)}
+@keyframes auth-circle-float{from{transform:translate(0,0) scale(1)}to{transform:translate(-38px,-34px) scale(1.08)}}
+@keyframes auth-circle-small{from{transform:translate(0,0)}to{transform:translate(-22px,25px)}}
+@media(max-width:760px){.auth2-story:before{width:95px;height:95px;right:8%;top:14%}.auth2-story:after{right:-130px;bottom:-190px}}
+@media(prefers-reduced-motion:reduce){.auth2-story:before,.auth2-story:after{animation:none}}
