@@ -1,16 +1,14 @@
 "use server";
 import { redirect } from "next/navigation";
 import { createSupabaseServer } from "../../lib/supabase/server";
+import { authCallbackOrigin, googleAuthEnabled } from "../../lib/auth-environment";
 
 function localAppUrl() {
-  const origin = process.env.NEXT_PUBLIC_APP_URL;
-  const preview = "https://finanzas-app-git-fase-4df0d5-r1cardotmayoloaiza-3962s-projects.vercel.app";
-  if (!origin || (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) && !(process.env.VERCEL_ENV === "preview" && origin === preview))) throw new Error("URL de desarrollo no permitida");
-  return origin;
+  return authCallbackOrigin();
 }
 
 export async function loginWithGoogle(form: FormData) {
-  if (process.env.ENABLE_GOOGLE_AUTH_DEV !== "true" || form.get("test_conditions") !== "on" || form.get("test_privacy") !== "on") redirect("/auth?error=acceso");
+  if (!googleAuthEnabled() || form.get("test_conditions") !== "on" || form.get("test_privacy") !== "on") redirect("/auth?error=acceso");
   let oauthUrl: string | null = null;
   try {
     const client = await createSupabaseServer();

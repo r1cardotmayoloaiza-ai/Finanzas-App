@@ -104,3 +104,7 @@
 .f2-shell.f2-dark .f7-activity .f7-income{color:#7ee2b9!important}
 .f2-shell.f2-dark .demo-month-note b{color:#7ee2c8!important}
 .f2-shell.f2-dark .f2-category-row{color:#e7f3fb}
+.finanza-brand-image{display:block;width:48px;height:48px;object-fit:contain;flex:none}
+.f2-shell .brand .finanza-brand-image{width:44px;height:44px;margin:-5px}
+.auth2-logo .finanza-brand-image{width:48px;height:48px;margin:-6px}
+.fin-brand .finanza-brand-image{width:48px;height:48px;margin:-6px}
