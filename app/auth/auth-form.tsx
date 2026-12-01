@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { login, signup, requestReset } from "./actions";
+import { login, signup, requestReset, loginWithGoogle } from "./actions";
 
 function Submit({ label }: { label: string }) { const { pending } = useFormStatus(); return <button className="auth2-submit" type="submit" disabled={pending}>{pending ? "Un momento…" : label}<span aria-hidden="true">→</span></button>; }
 
-export default function AuthForm({ error, status }: { error?: string; status?: string }) {
+export default function AuthForm({ error, status, googleEnabled }: { error?: string; status?: string; googleEnabled: boolean }) {
   const [mode, setMode] = useState<"login" | "signup" | "reset">("login");
   const [visible, setVisible] = useState(false);
   const [confirmation,setConfirmation]=useState(""); const [password,setPassword]=useState("");
@@ -22,7 +22,7 @@ export default function AuthForm({ error, status }: { error?: string; status?: s
       {mode === "login" && <button className="auth2-forgot" type="button" onClick={()=>setMode("reset")}>¿Olvidaste tu contraseña?</button>}
       <Submit label={mode === "login" ? "Iniciar sesión" : mode === "signup" ? "Crear cuenta" : "Enviar enlace"}/>
     </form>
-    <div className="auth2-divider"><span/> O CONTINÚA CON <span/></div><button className="auth2-google" type="button" disabled><b>G</b> Google <small>Próximamente</small></button>
+    <div className="auth2-divider"><span/> O CONTINÚA CON <span/></div>{googleEnabled ? <form action={loginWithGoogle} className="auth2-form"><details className="auth2-legal"><summary>Condiciones y privacidad de esta prueba</summary><p>Esta versión es exclusivamente de desarrollo. Usa solo datos ficticios. Los documentos legales definitivos están pendientes de aprobación antes del lanzamiento.</p></details><label className="auth2-consent"><input type="checkbox" name="test_conditions" required/>Acepto las condiciones de uso de esta prueba.</label><label className="auth2-consent"><input type="checkbox" name="test_privacy" required/>He leído el aviso de privacidad de esta prueba.</label><button className="auth2-google" type="submit"><b>G</b> Continuar con Google</button></form> : <button className="auth2-google" type="button" disabled><b>G</b> Google <small>Próximamente</small></button>}
     <p className="auth2-switch">{mode === "login" ? "¿Aún no tienes cuenta?" : "¿Ya tienes cuenta?"} <button type="button" onClick={()=>setMode(mode === "login" ? "signup" : "login")}>{mode === "login" ? "Crear cuenta" : "Iniciar sesión"}</button></p>
   </div>;
 }

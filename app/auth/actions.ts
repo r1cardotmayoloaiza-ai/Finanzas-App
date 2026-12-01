@@ -9,6 +9,18 @@ function localAppUrl() {
   return origin;
 }
 
+export async function loginWithGoogle(form: FormData) {
+  if (process.env.ENABLE_GOOGLE_AUTH_DEV !== "true" || form.get("test_conditions") !== "on" || form.get("test_privacy") !== "on") redirect("/auth?error=acceso");
+  let oauthUrl: string | null = null;
+  try {
+    const client = await createSupabaseServer();
+    const { data, error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${localAppUrl()}/auth/callback` } });
+    if (!error) oauthUrl = data.url;
+  } catch { /* Fail closed without exposing configuration. */ }
+  if (!oauthUrl) redirect("/auth?error=acceso");
+  redirect(oauthUrl);
+}
+
 export async function login(form: FormData) {
   const email = String(form.get("email") || "").trim();
   const password = String(form.get("password") || "");
