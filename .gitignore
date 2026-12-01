@@ -1,12 +1,17 @@
 # Dependencies and build artifacts
 node_modules/
 .next/
+.next-*/
 out/
+*.tsbuildinfo
 
 # Local environment and logs
-.env.local
-.env*.local
+.env
+.env.*
+!.env.example
 *.log
+supabase/.branches/
+supabase/.temp/
 
 # Vercel and editor metadata
 .vercel/
