@@ -1016,3 +1016,15 @@ body { background: var(--fr-bg) !important; }
   .f2-events span { grid-column: 2 !important; grid-row: 1 !important; }
   .f2-events small { grid-column: 2 !important; grid-row: 2 !important; justify-self: end !important; }
 }
+
+/* Navegación y calendario adaptados al teléfono */
+.demo-mobile-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.demo-mobile-nav button[aria-current=page]{color:#1d4ed8!important}
+.demo-mobile-nav button[aria-current=page] svg{stroke-width:2.6}
+.f8-calendar-summary{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px;background:linear-gradient(120deg,#123aa8,#146ce3 65%,#03a589);color:white}
+.f8-calendar-summary>div:first-child{max-width:430px}.f8-calendar-summary>div:first-child>span{display:block;color:#c7dbff;font-size:10px;font-weight:800;letter-spacing:.14em}
+.f8-calendar-summary strong{display:block;margin-top:8px;font-size:23px;line-height:1.2;letter-spacing:-.035em}.f8-calendar-summary p{margin:7px 0 0;color:#d5eaff;font-size:13px;line-height:1.5}
+.f8-calendar-counts{display:flex;gap:10px}.f8-calendar-counts span{display:grid;gap:4px;min-width:115px;padding:12px 14px;border:1px solid #ffffff42;border-radius:13px;background:#ffffff1a;color:#e8f1ff;font-size:11px}.f8-calendar-counts b{font-size:22px;color:#fff}
+.f2-calendar-grid button.is-today:not(.selected)>span{box-shadow:inset 0 0 0 2px #16a383;color:#087b65}
+@media(max-width:700px){.f8-calendar-summary{padding:20px;align-items:flex-start;flex-direction:column;gap:16px}.f8-calendar-summary strong{font-size:21px}.f8-calendar-counts{width:100%}.f8-calendar-counts span{flex:1}.demo-mobile-nav{padding-bottom:max(8px,env(safe-area-inset-bottom))!important}.demo-mobile-nav button{min-height:48px!important}.demo-mobile-nav .demo-mobile-add{display:grid;place-items:center}.f2-calendar-head .f2-tabs button{min-height:44px!important}}
+@media(prefers-reduced-motion:reduce){.f2-calendar-grid button,.f2-calendar-head button{transition:none!important}}
