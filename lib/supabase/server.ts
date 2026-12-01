@@ -1,11 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { authEnvironment } from "../auth-environment";
 
 export async function createSupabaseServer() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const ref = process.env.SUPABASE_DEV_PROJECT_REF;
-  if (!url || !key || !ref || url !== `https://${ref}.supabase.co`) throw new Error("Supabase de desarrollo no está configurado correctamente.");
+  const { url, key } = authEnvironment();
   const store = await cookies();
   return createServerClient(url, key, { cookies: {
     getAll: () => store.getAll(),
