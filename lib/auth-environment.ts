@@ -18,3 +18,16 @@ export function authCallbackOrigin() {
   if (!origin || !allowed) throw new Error("URL de autenticación no permitida");
   return origin;
 }
+
+/** Google only becomes available for the explicitly configured environment. */
+export function googleAuthEnabled() {
+  try {
+    const { production } = authEnvironment();
+    authCallbackOrigin();
+    return production
+      ? process.env.ENABLE_GOOGLE_AUTH_PROD === "true"
+      : process.env.ENABLE_GOOGLE_AUTH_DEV === "true";
+  } catch {
+    return false;
+  }
+}

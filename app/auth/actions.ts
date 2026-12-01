@@ -1,14 +1,14 @@
 "use server";
 import { redirect } from "next/navigation";
 import { createSupabaseServer } from "../../lib/supabase/server";
-import { authCallbackOrigin } from "../../lib/auth-environment";
+import { authCallbackOrigin, googleAuthEnabled } from "../../lib/auth-environment";
 
 function localAppUrl() {
   return authCallbackOrigin();
 }
 
 export async function loginWithGoogle(form: FormData) {
-  if (process.env.ENABLE_GOOGLE_AUTH_DEV !== "true" || form.get("test_conditions") !== "on" || form.get("test_privacy") !== "on") redirect("/auth?error=acceso");
+  if (!googleAuthEnabled() || form.get("test_conditions") !== "on" || form.get("test_privacy") !== "on") redirect("/auth?error=acceso");
   let oauthUrl: string | null = null;
   try {
     const client = await createSupabaseServer();
