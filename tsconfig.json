@@ -28,7 +28,21 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-phase023/types/**/*.ts",
+    ".next-phase023/dev/types/**/*.ts",
+    ".next-build023/types/**/*.ts",
+    ".next-build023/dev/types/**/*.ts",
+    ".next-build024/types/**/*.ts",
+    ".next-build024/dev/types/**/*.ts",
+    ".next-phase024/types/**/*.ts",
+    ".next-phase024/dev/types/**/*.ts",
+    ".next-phase03/types/**/*.ts",
+    ".next-phase03/dev/types/**/*.ts",
+    ".next-build03/types/**/*.ts",
+    ".next-build03/dev/types/**/*.ts",
+    ".next-build03b/types/**/*.ts",
+    ".next-build03b/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"
