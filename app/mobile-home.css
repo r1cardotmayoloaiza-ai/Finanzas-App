@@ -20,6 +20,20 @@
 .demo-home .demo-progress span{background:linear-gradient(90deg,#3aafe6,#10a77b)!important}
 .f2-shell .demo-mobile-nav button[aria-current=page]{color:#087d78!important}.f2-shell .demo-mobile-nav .demo-mobile-add{background:linear-gradient(145deg,#159cdd,#06a776)!important}
 .f2-dark .f9-shortcuts button{color:#d8edfc}.f2-dark .f9-shortcuts button span{background:#173b54;color:#80dcff}.f2-dark .f9-shortcuts button:nth-child(even) span{background:#123f3a;color:#77e2c2}
+/* En modo oscuro el fondo, la barra y los textos usan la misma superficie. */
+.f2-shell.f2-dark{--f2-canvas:#0c192b;background:#0c192b;color:#eef6ff}
+.f2-shell.f2-dark .content{background:#0c192b;color:#eef6ff}
+.f2-shell.f2-dark .content>header{background:rgba(12,25,43,.97)!important;border-bottom-color:#263e57!important}
+.f2-shell.f2-dark .content>header h1{color:#f2f8ff!important}
+.f2-shell.f2-dark .content>header p{color:#bdd1e8!important}
+.f2-shell.f2-dark .demo-heading h2,.f2-shell.f2-dark .demo-month h3,.f2-shell.f2-dark .demo-panel h3{color:#f2f8ff!important}
+.f2-shell.f2-dark .demo-heading p,.f2-shell.f2-dark .demo-panel-head p,.f2-shell.f2-dark .demo-flow p{color:#bdd1e8!important}
+.f2-shell.f2-dark .demo-heading>div>span,.f2-shell.f2-dark .demo-label{color:#86c6ed!important}
+.f2-shell.f2-dark .demo-flow strong{color:#f5fbff!important}
+.f2-shell.f2-dark .f9-shortcuts button{color:#edf8ff!important}
+.f2-shell.f2-dark .demo-mobile-nav button{color:#bed1e4!important}
+.f2-shell.f2-dark .demo-mobile-nav button[aria-current=page]{color:#67e6ca!important}
+.f2-shell.f2-dark .menu{background:#193149;color:#f3f9ff}
 @media(max-width:700px){
  .demo-home .demo-heading{margin:18px 0 12px!important;gap:10px}.demo-home .demo-heading h2{font-size:23px!important;margin:5px 0!important}.demo-home .demo-heading p{font-size:12px!important}
  .demo-home .demo-add{width:auto!important;min-height:44px!important;padding:10px 15px!important}
@@ -28,6 +42,7 @@
  .demo-home .demo-balance>p{margin:0 auto;max-width:290px;line-height:1.5}.demo-home .demo-balance-bottom{margin-top:18px;padding-top:16px;text-align:left}.demo-home .demo-balance-bottom span{font-size:10px}.demo-home .demo-balance-bottom b{font-size:12px}
  .demo-home .f04-plan-details{text-align:left}.f9-shortcuts{order:1;gap:3px}.f9-shortcuts button span{width:51px;height:51px;border-radius:18px}.f9-shortcuts b{font-size:10px;white-space:nowrap}
  .demo-home .demo-month{order:2;border-radius:20px!important;min-width:0}.demo-home .demo-flow{margin-top:18px!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.demo-home .demo-flow>div{min-width:0;gap:7px}.demo-home .demo-flow>div>span{width:32px;height:32px;flex:none}.demo-home .demo-flow p{min-width:0}.demo-home .demo-flow strong{font-size:clamp(12px,3.4vw,15px)!important;overflow-wrap:anywhere}.demo-home .demo-month-note{margin-top:18px!important}
+ .f9-shortcuts b{font-size:11px;line-height:1.3}
  .f2-shell .f2-quick{border-radius:24px 24px 0 0!important}.f2-shell .f2-quick-grid{gap:9px!important}.f2-shell .f2-quick-grid button{min-height:68px!important;border-radius:14px!important}
  .demo-home .f2-finance-grid,.demo-home .f2-distribution{min-width:0}.demo-home .f2-distribution-content{min-width:0;flex-wrap:wrap}.demo-home .f2-distribution-content>div:last-child{min-width:0;flex:1 1 130px}
 }
