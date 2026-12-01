@@ -9,7 +9,7 @@
   --fr-blue2:   #1d4ed8;
   --fr-green:   #10b981;
   --fr-green2:  #059669;
-  --fr-purple:  #7c3aed;
+  --fr-purple:  #087f92;
   --fr-teal:    #0891b2;
   --fr-amber:   #f59e0b;
   --fr-red:     #ef4444;
@@ -29,14 +29,14 @@ body { background: var(--fr-bg) !important; }
    SIDEBAR — más limpio y compacto
    ════════════════════════════════ */
 .f2-shell .sidebar {
-  background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%) !important;
+  background: linear-gradient(180deg, #0f172a 0%, #103348 100%) !important;
   border-right: none;
 }
 .f2-shell .brand {
   padding-bottom: 24px;
 }
 .f2-shell .brand span {
-  background: linear-gradient(135deg, #2563eb, #7c3aed) !important;
+  background: linear-gradient(135deg, #168fd0, #079b82) !important;
   border-radius: 10px !important;
   transform: none !important;
 }
@@ -58,7 +58,7 @@ body { background: var(--fr-bg) !important; }
   color: #fff !important;
 }
 .f23-nav button.selected {
-  background: linear-gradient(135deg, #2563eb, #4f46e5) !important;
+  background: linear-gradient(135deg, #087fc5, #078b80) !important;
   color: #fff !important;
   box-shadow: 0 4px 14px rgba(37,99,235,.4) !important;
 }
@@ -91,7 +91,7 @@ body { background: var(--fr-bg) !important; }
   margin: 2px 0 0 !important;
 }
 .f2-shell .primary {
-  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+  background: linear-gradient(135deg, #087fc5 0%, #078b80 100%) !important;
   border-radius: 12px !important;
   box-shadow: 0 4px 14px rgba(37,99,235,.35) !important;
   font-size: 13px !important;
@@ -129,7 +129,7 @@ body { background: var(--fr-bg) !important; }
   font-size: 13px !important;
 }
 .demo-home .demo-add {
-  background: linear-gradient(135deg, #2563eb, #7c3aed) !important;
+  background: linear-gradient(135deg, #087fc5, #078b80) !important;
   border-radius: 14px !important;
   min-height: 48px !important;
   padding: 0 20px !important;
@@ -354,7 +354,7 @@ body { background: var(--fr-bg) !important; }
    SPOTLIGHT CARD (cuentas por cobrar)
    ════════════════════════════════ */
 .f2-spotlight {
-  background: linear-gradient(145deg, #7c3aed 0%, #2563eb 60%, #0891b2 100%) !important;
+  background: linear-gradient(145deg, #087fc5 0%, #0891b2 60%, #078b80 100%) !important;
   border-radius: 22px !important;
   box-shadow: 0 8px 28px rgba(124,58,237,.35) !important;
 }
@@ -556,7 +556,7 @@ body { background: var(--fr-bg) !important; }
 
   /* Botón + central rediseñado */
   .demo-mobile-nav .demo-mobile-add {
-    background: linear-gradient(135deg, #2563eb, #7c3aed) !important;
+    background: linear-gradient(135deg, #087fc5, #078b80) !important;
     width: 52px !important;
     height: 52px !important;
     min-width: 52px !important;

@@ -48,3 +48,36 @@
 }
 @media(max-width:360px){.demo-home .f2-distribution-content{display:flex!important;flex-direction:column!important;align-items:stretch!important}.demo-home .f2-distribution-content>div:last-child{width:100%;flex:auto}.demo-home .f2-category-row{gap:8px}.demo-home .f2-category-row span{min-width:0;overflow-wrap:anywhere}.demo-home .f2-category-row b{white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){.f9-shortcuts button span{transition:none}.f9-shortcuts button:hover span{transform:none}}
+
+/* Selector de período integrado con la cabecera, en ambos temas. */
+.f2-shell .period-switcher{height:48px!important;max-width:100%;background:#eaf6f8!important;border:1px solid #c7e6eb!important;border-radius:16px!important;box-shadow:none!important;padding:3px}
+.f2-shell .period-arrow{width:42px!important;min-width:42px;color:#286477!important;border-radius:12px!important}
+.f2-shell .period-arrow:hover{background:#d5edf0!important;color:#087d78!important}
+.f2-shell .period-main{min-width:145px!important;border-color:#c7e6eb!important;color:#123b50!important}
+.f2-shell .period-main b{color:#123b50!important}
+.f2-shell .period-main small,.f2-shell .period-main span svg{color:#078d91!important}
+.f2-shell .period-switcher button:focus-visible{outline:2px solid #12a68f;outline-offset:1px}
+.f2-shell .period-menu{top:56px!important;right:0!important;max-width:calc(100vw - 32px);background:#f7fcfc!important;border-color:#c7e6eb!important;box-shadow:0 18px 40px #082a3b30!important}
+.f2-shell .period-menu>p,.f2-shell .custom-period:before{color:#376273!important}
+.f2-shell .period-menu>button{background:#edf7f8!important;border-color:#d5e9ec!important;color:#244957!important}
+.f2-shell .period-menu>button:hover,.f2-shell .period-menu>button.chosen{background:#d2f1e9!important;border-color:#56bba9!important;color:#07594e!important}
+.f2-shell .custom-period{border-color:#d5e9ec!important}
+.f2-shell .custom-period label{color:#426879!important}
+.f2-shell .custom-period input{background:#fff!important;border-color:#bddce1!important;color:#163f50!important;color-scheme:light}
+.f2-shell .custom-period input::-webkit-calendar-picker-indicator{filter:none}
+.f2-shell .custom-period button{background:#087f88!important;color:#fff!important}
+.f2-shell .period-menu:after{color:#547381!important}
+.f2-shell.f2-dark .period-switcher{background:#16354a!important;border-color:#31576a!important}
+.f2-shell.f2-dark .period-arrow{color:#addbe5!important}
+.f2-shell.f2-dark .period-arrow:hover{background:#22495b!important;color:#79e3cf!important}
+.f2-shell.f2-dark .period-main{border-color:#31576a!important;color:#eefaff!important}
+.f2-shell.f2-dark .period-main b{color:#eefaff!important}
+.f2-shell.f2-dark .period-main small,.f2-shell.f2-dark .period-main span svg{color:#69dbc8!important}
+.f2-shell.f2-dark .period-menu{background:#112e40!important;border-color:#31576a!important;box-shadow:0 18px 40px #0008!important}
+.f2-shell.f2-dark .period-menu>p,.f2-shell.f2-dark .custom-period:before{color:#c2e4ea!important}
+.f2-shell.f2-dark .period-menu>button{background:#1b4051!important;border-color:#345e6c!important;color:#e2f3f6!important}
+.f2-shell.f2-dark .period-menu>button:hover,.f2-shell.f2-dark .period-menu>button.chosen{background:#175d58!important;border-color:#57bba8!important;color:#e5fff8!important}
+.f2-shell.f2-dark .custom-period{border-color:#345e6c!important}
+.f2-shell.f2-dark .custom-period label,.f2-shell.f2-dark .period-menu:after{color:#b8d9e0!important}
+.f2-shell.f2-dark .custom-period input{background:#183d4c!important;border-color:#47707b!important;color:#f1fbfc!important;color-scheme:dark}
+@media(max-width:700px){.f2-shell .period-switcher{height:48px!important}.f2-shell .period-main{min-width:138px!important}.f2-shell .period-menu{left:0;right:auto!important;width:min(316px,calc(100vw - 32px))!important}}
