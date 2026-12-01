@@ -12,6 +12,7 @@ import "./mobile-home.css";
 export const metadata: Metadata = {
   title: `${appConfig.name} | Tus finanzas, claras`,
   description: "Gestión personal de ingresos, gastos, metas y presupuestos.",
+  icons: { icon: "/finanza-isotipo.png", apple: "/finanza-isotipo.png" },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
