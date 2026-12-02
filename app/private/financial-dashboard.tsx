@@ -169,7 +169,7 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
           <Wallet size={22}/>
         </div>
         <strong className="fin-money">{format.format(liquid)}</strong>
-        <p>{experience.title}. Suma de cuentas líquidas sin tarjetas ni compromisos.</p>
+        <p>{experience.title}. Suma de cuentas líquidas, incluidas las reservas; no incluye tarjetas ni compromisos.</p>
         <div className="fin-hero-stats">
           <div>
             <span>Ingresos ({chartRange === "7d" ? "7d" : chartRange === "30d" ? "30d" : "todo"})</span>

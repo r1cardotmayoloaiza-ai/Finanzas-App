@@ -1,0 +1,1 @@
+export function summarizeWealth(accounts:{id:string;kind:string}[],entries:{account_id:string;amount_cop:number|string}[],obligations:{id:string;kind:'receivable'|'payable'}[],obligationEntries:{obligation_id:string;principal_cop:number|string}[]):{liquid:bigint;cards:bigint;receivable:bigint;payable:bigint};
