@@ -93,6 +93,7 @@
 .f23-date-label input{min-height:56px;border:1px solid var(--f2-line);border-radius:10px;background:var(--f2-surface);color:var(--f2-ink);padding:0 12px;font:600 13px inherit;transition:border-color .15s}
 .f23-date-label input:focus{border-color:#285de0;outline:none;box-shadow:0 0 0 3px #285de018}
 .f23-filters{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 20px;align-items:end}
+.f23-filter-details{margin:16px 0;border:1px solid var(--f2-line);border-radius:12px;padding:0 14px}.f23-filter-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--f2-ink)}.f23-filter-details summary:focus-visible{outline:2px solid #1d6eff;outline-offset:2px}
 .f2-dark .fsel-btn{background:var(--f2-surface);border-color:var(--f2-line)}
 .f2-dark .fsel-menu{background:var(--f2-surface);border-color:var(--f2-line);box-shadow:0 16px 36px #000a}
 .f2-dark .fsel-option:hover{background:#243a59;color:#a8c8ff}

@@ -302,6 +302,31 @@
 .fin-lock-hint{color:#b9cae4;font-size:12px;line-height:1.45;text-align:center}
 .fin-lock-card .fin-lock-signout{border:0;background:transparent;color:#b9cae4;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
 .fin-lock-card .fin-lock-signout:hover{color:#fff}
+
+/* Historial: la lista primero; búsqueda y filtros cuando se necesitan. */
+.fin-history-filters{border:1px solid var(--fin-line);border-radius:14px;background:var(--fin-bg)}
+.fin-history-filters summary{display:flex;align-items:center;gap:9px;padding:12px 14px;min-height:46px;cursor:pointer;list-style:none;color:var(--fin-ink);font-size:13px;font-weight:700}
+.fin-history-filters summary::-webkit-details-marker{display:none}
+.fin-history-filters summary svg{color:var(--fin-blue)}
+.fin-history-filters summary:focus-visible{outline:2px solid var(--fin-blue);outline-offset:2px;border-radius:12px}
+.fin-history-filters[open] summary{border-bottom:1px solid var(--fin-line)}
+.fin-history-filters .fin-search-row,.fin-history-filters .fin-filters-grid{margin:14px}
+.fin-history-filters>p{margin:0 14px 14px}
+.fin-filters-active{margin-left:auto;color:var(--fin-blue);font-size:11px}
+@media(max-width:700px){
+ .fin-content .f23-tabs[aria-label="Secciones de Mi dinero"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+ .fin-content .f23-tabs[aria-label="Secciones de Mi dinero"] button{min-width:0;padding-inline:4px;white-space:nowrap}
+ .fin-history .fin-table-wrap{border-radius:16px}
+ .fin-history .fin-table tr:not(.fin-table-detail-row){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'date date' 'concept amount' 'type detail';gap:6px 12px;align-items:center;padding:16px}
+ .fin-history .fin-table td{width:auto;min-width:0;padding:0}
+ .fin-history .fin-table td[data-label=Fecha]{grid-area:date;font-size:12px}
+ .fin-history .fin-table td[data-label=Concepto]{grid-area:concept}
+ .fin-history .fin-table td[data-label=Tipo]{grid-area:type;padding-left:38px}
+ .fin-history .fin-table td[data-label=Valor]{grid-area:amount;text-align:right!important;font-size:14px;white-space:nowrap}
+ .fin-history .fin-table td[data-label=Detalle]{grid-area:detail;text-align:right!important}
+ .fin-history .fin-table .fin-table-detail-row{display:block;padding:10px 16px}
+ .fin-history .fin-table-detail-row td{width:100%}
+}
 @media(max-width:700px){
  .fin-app .fin-header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'brand actions' 'copy copy';align-items:center;gap:24px 8px;margin-bottom:24px}
  .fin-app .fin-mobile-brand{grid-area:brand;display:flex;align-items:center;gap:8px;min-width:0;color:var(--fin-ink);font-size:16px;font-weight:850;letter-spacing:.08em}
