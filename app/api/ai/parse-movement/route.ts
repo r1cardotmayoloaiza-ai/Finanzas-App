@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServer } from "../../../../lib/supabase/server";
 import { parseSpanishMovementText, type ParsedMovement } from "../../../../lib/spanish-movement-parser";
+import { hasProcessingConsent } from "../../../../lib/ai-consent.mjs";
 
 export const maxDuration = 30;
 
 type RequestBody = {
+  consentToProcessing?: boolean;
   mode?: "image" | "audio" | "text";
   defaultKind?: "income" | "expense";
   base64?: string;
@@ -262,6 +264,10 @@ export async function POST(request: NextRequest) {
     body = (await request.json()) as RequestBody;
   } catch {
     return NextResponse.json({ error: "Solicitud inválida." }, { status: 400 });
+  }
+
+  if (!hasProcessingConsent(body)) {
+    return NextResponse.json({ error: "Debes autorizar el procesamiento antes de continuar." }, { status: 400 });
   }
 
   if (body.base64 && body.base64.length > 6_000_000) {
