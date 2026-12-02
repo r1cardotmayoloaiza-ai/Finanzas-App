@@ -82,30 +82,42 @@ async function parseWithGemini(
 ): Promise<ParsedMovement> {
   const parts: Record<string, unknown>[] = [{ text: buildPrompt(defaultKind, categories, body.transcript) }];
   if (body.base64 && body.mimeType) {
-    parts.push({ inline_data: { mime_type: body.mimeType, data: body.base64 } });
+    const cleanMime = body.mimeType.split(";")[0].trim() || (body.mode === "audio" ? "audio/webm" : "image/jpeg");
+    parts.push({ inline_data: { mime_type: cleanMime, data: body.base64 } });
   }
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-        },
-      }),
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  let lastStatus = 0;
+  let lastDetail = "";
+
+  for (const model of models) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
+          },
+        }),
+      }
+    );
+    if (res.ok) {
+      const data = (await res.json()) as {
+        candidates?: { content?: { parts?: { text?: string }[] } }[];
+      };
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      return sanitizeResult(parsed, defaultKind, categories, "gemini");
     }
-  );
-  if (!res.ok) throw new Error(`Gemini error ${res.status}`);
-  const data = (await res.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
-  };
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-  const parsed = JSON.parse(text) as Record<string, unknown>;
-  return sanitizeResult(parsed, defaultKind, categories, "gemini");
+    lastStatus = res.status;
+    lastDetail = await res.text().catch(() => "");
+    if (res.status === 401 || res.status === 403) break;
+  }
+  throw new Error(`Gemini ${lastStatus}: ${lastDetail.slice(0, 120)}`);
 }
 
 async function parseWithOpenAI(
@@ -117,10 +129,11 @@ async function parseWithOpenAI(
   let transcript = body.transcript || "";
 
   if (body.mode === "audio" && body.base64 && body.mimeType) {
+    const cleanMime = body.mimeType.split(";")[0].trim() || "audio/webm";
     const buf = Buffer.from(body.base64, "base64");
-    const ext = body.mimeType.includes("mp4") ? "mp4" : body.mimeType.includes("wav") ? "wav" : "webm";
+    const ext = cleanMime.includes("mp4") ? "mp4" : cleanMime.includes("wav") ? "wav" : cleanMime.includes("ogg") ? "ogg" : "webm";
     const fd = new FormData();
-    fd.append("file", new Blob([buf], { type: body.mimeType }), `audio.${ext}`);
+    fd.append("file", new Blob([buf], { type: cleanMime }), `audio.${ext}`);
     fd.append("model", "gpt-4o-mini-transcribe");
     fd.append("language", "es");
     const tr = await fetch("https://api.openai.com/v1/audio/transcriptions", {
@@ -201,7 +214,7 @@ export async function POST(request: NextRequest) {
       const parsed = await parseWithOpenAI(openAiKey, body, defaultKind, categories);
       return NextResponse.json({ ok: true, parsed });
     }
-  } catch {
+  } catch (err) {
     if (body.transcript?.trim()) {
       const fallback = parseSpanishMovementText(
         body.transcript,
@@ -210,10 +223,18 @@ export async function POST(request: NextRequest) {
       );
       return NextResponse.json({ ok: true, parsed: fallback });
     }
-    return NextResponse.json(
-      { error: "No fue posible analizar el archivo con IA en este momento. Puedes ingresar los datos manualmente." },
-      { status: 502 }
-    );
+    const msg = err instanceof Error ? err.message : "";
+    const statusMatch = msg.match(/Gemini (\d{3})/);
+    const code = statusMatch ? Number(statusMatch[1]) : 0;
+    const hint =
+      code === 400
+        ? "No pudimos entender el audio o la imagen. Intenta hablar más claro o usar el campo de texto abajo."
+        : code === 401 || code === 403
+        ? "La clave GEMINI_API_KEY en Vercel no es válida o está restringida."
+        : code === 429
+        ? "Se alcanzó el límite temporal de la IA. Intenta de nuevo en unos segundos."
+        : "No fue posible analizar el archivo con IA en este momento. Puedes escribir o completar los datos abajo.";
+    return NextResponse.json({ ok: false, error: hint }, { status: 502 });
   }
 
   if (body.transcript?.trim()) {

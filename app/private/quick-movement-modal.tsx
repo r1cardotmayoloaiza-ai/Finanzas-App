@@ -2,7 +2,23 @@
 
 import { createBrowserClient } from "@supabase/ssr";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Camera, CheckCircle2, ImagePlus, Loader2, Mic, PenLine, Sparkles, Square, X } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowDownLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Camera,
+  CheckCircle2,
+  ImagePlus,
+  Loader2,
+  Mic,
+  PenLine,
+  Plus,
+  Sparkles,
+  Square,
+  Wallet,
+  X,
+} from "lucide-react";
 import { appConfig } from "../../lib/config";
 
 type Account = { id: string; name: string; kind: string };
@@ -17,9 +33,13 @@ type SpeechRecognitionLike = {
   interimResults: boolean;
   onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
   onerror: (() => void) | null;
+  onend: (() => void) | null;
   start: () => void;
   stop: () => void;
 };
+
+const WAVE_BARS = 18;
+const IDLE_LEVELS = Array.from({ length: WAVE_BARS }, (_, i) => 18 + Math.round(Math.sin(i * 0.7) * 8));
 
 function bogotaToday() {
   return new Intl.DateTimeFormat("en-CA", {
@@ -28,6 +48,12 @@ function bogotaToday() {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+}
+
+function formatTimer(totalSec: number) {
+  const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+  const s = String(totalSec % 60).padStart(2, "0");
+  return `${m}:${s}`;
 }
 
 async function compressImageToBase64(file: File): Promise<{ base64: string; mimeType: string; previewUrl: string }> {
@@ -76,6 +102,7 @@ export function QuickMovementModal({
   publicKey,
   onClose,
   onSaved,
+  onGoToAccounts,
 }: {
   open: boolean;
   initialKind: MovementKind;
@@ -83,6 +110,7 @@ export function QuickMovementModal({
   publicKey: string;
   onClose: () => void;
   onSaved: () => void;
+  onGoToAccounts: () => void;
 }) {
   const supabase = useMemo(() => createBrowserClient(url, publicKey), [url, publicKey]);
   const [mode, setMode] = useState<EntryMode>("manual");
@@ -102,17 +130,24 @@ export function QuickMovementModal({
   const [detailsAvailable, setDetailsAvailable] = useState(false);
   const [loadingMeta, setLoadingMeta] = useState(false);
 
+  // Creación rápida de cuenta dentro del popup cuando aún no tiene cuentas
+  const [quickAccName, setQuickAccName] = useState("Efectivo");
+  const [quickAccKind, setQuickAccKind] = useState<"cash" | "bank" | "wallet">("cash");
+  const [creatingAccount, setCreatingAccount] = useState(false);
+
   const [photoPreview, setPhotoPreview] = useState("");
   const [photoData, setPhotoData] = useState<{ base64: string; mimeType: string } | null>(null);
 
   const [recording, setRecording] = useState(false);
+  const [dictating, setDictating] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [waveLevels, setWaveLevels] = useState<number[]>(IDLE_LEVELS);
   const [transcript, setTranscript] = useState("");
   const [audioData, setAudioData] = useState<{ base64: string; mimeType: string } | null>(null);
 
   const [analyzing, setAnalyzing] = useState(false);
   const [needsConfirm, setNeedsConfirm] = useState(false);
-  const [aiNotice, setAiNotice] = useState("");
+  const [aiStatus, setAiStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -121,6 +156,20 @@ export function QuickMovementModal({
   const chunksRef = useRef<Blob[]>([]);
   const speechRef = useRef<SpeechRecognitionLike | null>(null);
   const timerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  const stopAudioMeter = useCallback(() => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setWaveLevels(IDLE_LEVELS);
+  }, []);
 
   const loadMetadata = useCallback(async () => {
     setLoadingMeta(true);
@@ -170,8 +219,10 @@ export function QuickMovementModal({
     setTranscript("");
     setAudioData(null);
     setNeedsConfirm(false);
-    setAiNotice("");
+    setAiStatus(null);
     setError("");
+    setQuickAccName("Efectivo");
+    setQuickAccKind("cash");
     idempotency.current = null;
     void loadMetadata();
   }, [open, initialKind, loadMetadata]);
@@ -179,6 +230,7 @@ export function QuickMovementModal({
   useEffect(() => {
     return () => {
       if (timerRef.current) window.clearInterval(timerRef.current);
+      stopAudioMeter();
       try {
         speechRef.current?.stop();
       } catch {}
@@ -186,11 +238,17 @@ export function QuickMovementModal({
         if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
       } catch {}
     };
-  }, []);
+  }, [stopAudioMeter]);
 
   if (!open) return null;
 
   const filteredCategories = categories.filter((c) => c.kind === kind);
+  const speechAvailable =
+    typeof window !== "undefined" &&
+    Boolean(
+      (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition ||
+        (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
+    );
 
   const applyParsedResult = (parsed: {
     kind: MovementKind;
@@ -215,18 +273,20 @@ export function QuickMovementModal({
       if (found) setCategoryId(found.id);
     }
     setNeedsConfirm(true);
-    setAiNotice(
-      parsed.source === "speech-local"
-        ? "Datos detectados de tu voz. Confirma o ajusta antes de guardar."
-        : "IA analizó tu registro. Revisa y confirma los datos antes de guardar."
-    );
+    setAiStatus({
+      ok: true,
+      text:
+        parsed.source === "speech-local"
+          ? "Voz detectada. Confirma o ajusta los datos antes de guardar."
+          : "IA extrajo los datos. Revisa y confirma antes de subir a Movimientos.",
+    });
   };
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setError("");
-    setAiNotice("");
+    setAiStatus(null);
     try {
       const compressed = await compressImageToBase64(file);
       setPhotoPreview(compressed.previewUrl);
@@ -236,10 +296,14 @@ export function QuickMovementModal({
     }
   };
 
-  const analyzeWithAI = async (targetMode: "image" | "audio" | "text", overrideTranscript?: string, overrideAudio?: { base64: string; mimeType: string } | null) => {
+  const analyzeWithAI = async (
+    targetMode: "image" | "audio" | "text",
+    overrideTranscript?: string,
+    overrideAudio?: { base64: string; mimeType: string } | null
+  ) => {
     setAnalyzing(true);
     setError("");
-    setAiNotice("");
+    setAiStatus(null);
     try {
       const payload = {
         mode: targetMode,
@@ -254,16 +318,26 @@ export function QuickMovementModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const json = (await res.json()) as { ok?: boolean; parsed?: Parameters<typeof applyParsedResult>[0]; error?: string; needsApiKey?: boolean };
+      const json = (await res.json()) as {
+        ok?: boolean;
+        parsed?: Parameters<typeof applyParsedResult>[0];
+        error?: string;
+      };
       if (json.ok && json.parsed) {
         applyParsedResult(json.parsed);
       } else {
         setNeedsConfirm(true);
-        setAiNotice(json.error || "Completa los datos abajo y confirma para guardar.");
+        setAiStatus({
+          ok: false,
+          text: json.error || "No fue posible analizar con IA. Completa o dicta el texto abajo.",
+        });
       }
     } catch {
-      setError("No pudimos analizar con IA. Puedes completar los campos manualmente abajo.");
       setNeedsConfirm(true);
+      setAiStatus({
+        ok: false,
+        text: "Error de conexión al analizar con IA. Puedes completar los campos manualmente abajo.",
+      });
     } finally {
       setAnalyzing(false);
     }
@@ -271,84 +345,151 @@ export function QuickMovementModal({
 
   const startRecording = async () => {
     setError("");
-    setAiNotice("");
+    setAiStatus(null);
     setAudioData(null);
     setSeconds(0);
     chunksRef.current = [];
 
-    // Iniciar reconocimiento de voz en vivo si el navegador lo soporta (Chrome/Android)
-    const SpeechCtor =
-      (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition ||
-      (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
-
-    let liveTranscript = "";
-    if (SpeechCtor) {
-      try {
-        const rec = new SpeechCtor();
-        rec.lang = "es-CO";
-        rec.continuous = true;
-        rec.interimResults = true;
-        rec.onresult = (ev) => {
-          let combined = "";
-          for (let i = 0; i < ev.results.length; i++) {
-            combined += ev.results[i][0]?.transcript || "";
-          }
-          liveTranscript = combined.trim();
-          setTranscript(liveTranscript);
-        };
-        rec.onerror = () => {};
-        rec.start();
-        speechRef.current = rec;
-      } catch {}
-    }
-
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
-      const recorder = new MediaRecorder(stream, { mimeType });
+
+      // Visualizador de ondas en tiempo real con el audio del micrófono
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 64;
+          source.connect(analyser);
+          audioCtxRef.current = ctx;
+          const bins = new Uint8Array(analyser.frequencyBinCount);
+          const tick = () => {
+            analyser.getByteFrequencyData(bins);
+            const next: number[] = [];
+            for (let i = 0; i < WAVE_BARS; i++) {
+              const val = bins[Math.min(bins.length - 1, Math.floor((i / WAVE_BARS) * 16))] || 0;
+              next.push(Math.max(14, Math.min(100, Math.round((val / 255) * 90) + 14)));
+            }
+            setWaveLevels(next);
+            rafRef.current = requestAnimationFrame(tick);
+          };
+          rafRef.current = requestAnimationFrame(tick);
+        }
+      } catch {}
+
+      let recorder: MediaRecorder;
+      const preferred = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) =>
+        typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(t)
+      );
+      recorder = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
+
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunksRef.current.push(ev.data);
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         if (timerRef.current) window.clearInterval(timerRef.current);
-        try {
-          speechRef.current?.stop();
-        } catch {}
-        const blob = new Blob(chunksRef.current, { type: mimeType });
-        let audioObj: { base64: string; mimeType: string } | null = null;
+        stopAudioMeter();
+        const rawType = recorder.mimeType || preferred || "audio/webm";
+        const cleanMime = rawType.split(";")[0].trim() || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: cleanMime });
         if (blob.size > 0) {
           const b64 = await blobToBase64(blob);
-          audioObj = { base64: b64, mimeType };
+          const audioObj = { base64: b64, mimeType: cleanMime };
           setAudioData(audioObj);
+          await analyzeWithAI("audio", transcript, audioObj);
+        } else {
+          setAiStatus({
+            ok: false,
+            text: "No se capturó audio suficiente. Intenta mantener 2 segundos o usa «Dictar por voz».",
+          });
         }
-        await analyzeWithAI("audio", liveTranscript || transcript, audioObj);
       };
+
       recorderRef.current = recorder;
-      recorder.start();
+      recorder.start(250);
       setRecording(true);
       timerRef.current = window.setInterval(() => setSeconds((s) => s + 1), 1000);
     } catch {
-      // Si el micrófono falla pero SpeechRecognition o texto manual funciona, avisamos claro
-      if (SpeechCtor && speechRef.current) {
-        setRecording(true);
-        timerRef.current = window.setInterval(() => setSeconds((s) => s + 1), 1000);
-      } else {
-        setError("No se pudo acceder al micrófono. Revisa los permisos o escribe lo que deseas registrar.");
-      }
+      setError("No se pudo abrir el micrófono. Verifica el permiso en tu teléfono o usa «Dictar por voz» / texto.");
     }
   };
 
   const stopRecording = () => {
     setRecording(false);
     if (timerRef.current) window.clearInterval(timerRef.current);
-    try {
-      speechRef.current?.stop();
-    } catch {}
+    stopAudioMeter();
     if (recorderRef.current && recorderRef.current.state !== "inactive") {
       recorderRef.current.stop();
-    } else if (transcript.trim()) {
-      void analyzeWithAI("text", transcript, null);
+    }
+  };
+
+  const startDictation = () => {
+    const SpeechCtor =
+      (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
+    if (!SpeechCtor) return;
+    setError("");
+    setAiStatus(null);
+    let latest = "";
+    try {
+      const rec = new SpeechCtor();
+      rec.lang = "es-CO";
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.onresult = (ev) => {
+        let combined = "";
+        for (let i = 0; i < ev.results.length; i++) {
+          combined += ev.results[i][0]?.transcript || "";
+        }
+        latest = combined.trim();
+        setTranscript(latest);
+      };
+      rec.onerror = () => setDictating(false);
+      rec.onend = () => {
+        setDictating(false);
+        if (latest.trim()) {
+          void analyzeWithAI("text", latest.trim(), null);
+        }
+      };
+      speechRef.current = rec;
+      setDictating(true);
+      rec.start();
+    } catch {
+      setDictating(false);
+    }
+  };
+
+  const createQuickAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = quickAccName.trim();
+    if (!clean || creatingAccount) return;
+    setCreatingAccount(true);
+    setError("");
+    try {
+      const db = supabase.schema("finanza_core");
+      let wid = workspace;
+      if (!wid) {
+        const ws = await db.rpc("create_workspace", { p_name: "Mis finanzas" });
+        if (ws.error) throw new Error("workspace");
+        const spaces = await db.from("workspaces").select("id").order("created_at").limit(1);
+        wid = spaces.data?.[0]?.id || "";
+        setWorkspace(wid);
+      }
+      if (!wid) throw new Error("workspace");
+      const r = await db.rpc("create_account", {
+        p_workspace: wid,
+        p_name: clean,
+        p_kind: quickAccKind,
+      });
+      if (r.error) throw new Error("account");
+      await loadMetadata();
+      window.dispatchEvent(new Event("finanza:refresh"));
+    } catch {
+      setError("No se pudo crear la cuenta rápida. Puedes ir a la sección Cuentas.");
+    } finally {
+      setCreatingAccount(false);
     }
   };
 
@@ -412,6 +553,7 @@ export function QuickMovementModal({
   return (
     <div className="fin-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="fin-modal-title">
       <div className="fin-modal-card">
+        <div className="fin-modal-handle" aria-hidden="true" />
         <div className="fin-modal-head">
           <div>
             <span className="fin-eyebrow">REGISTRO INTELIGENTE</span>
@@ -490,7 +632,7 @@ export function QuickMovementModal({
         </div>
 
         {mode === "photo" && (
-          <div className="fin-ai-panel">
+          <div className="fin-ai-panel fin-tab-pane">
             <div className="fin-photo-actions">
               <label className="fin-ai-upload">
                 <Camera size={18} />
@@ -521,27 +663,59 @@ export function QuickMovementModal({
         )}
 
         {mode === "audio" && (
-          <div className="fin-ai-panel">
-            <div className="fin-audio-box">
-              <button
-                type="button"
-                className={`fin-mic-btn ${recording ? "is-recording" : ""}`}
-                disabled={analyzing}
-                onClick={recording ? stopRecording : () => void startRecording()}
-              >
-                {recording ? <Square size={22} /> : <Mic size={24} />}
-              </button>
+          <div className="fin-ai-panel fin-tab-pane">
+            <div className={`fin-audio-studio ${recording ? "is-recording" : ""}`}>
+              <div className="fin-audio-top">
+                <span className="fin-audio-pill">
+                  <Sparkles size={13} />
+                  <span>{recording ? "GRABANDO AUDIO" : analyzing ? "PROCESANDO IA" : "VOZ INTELIGENTE"}</span>
+                </span>
+                <time className="fin-audio-timer">{formatTimer(seconds)}</time>
+              </div>
+
+              <div className="fin-wave" aria-hidden="true">
+                {waveLevels.map((lvl, idx) => (
+                  <span key={idx} style={{ height: `${lvl}%` }} />
+                ))}
+              </div>
+
+              <div className="fin-mic-orbit">
+                {recording && <i className="fin-mic-ring" aria-hidden="true" />}
+                <button
+                  type="button"
+                  className={`fin-mic-btn ${recording ? "is-recording" : ""}`}
+                  disabled={analyzing || dictating}
+                  aria-label={recording ? "Detener grabación" : "Grabar audio"}
+                  onClick={recording ? stopRecording : () => void startRecording()}
+                >
+                  {analyzing ? <Loader2 size={24} className="fin-spin" /> : recording ? <Square size={20} /> : <Mic size={24} />}
+                </button>
+              </div>
+
               <strong>
                 {recording
-                  ? `Escuchando… ${seconds}s (toca para detener)`
+                  ? "Habla ahora… toca el botón rojo para detener"
                   : analyzing
-                  ? "Analizando audio con IA…"
+                  ? "Analizando tu nota de voz…"
                   : "Toca el micrófono y di tu movimiento"}
               </strong>
               <small>Ej: «Gasté 45 mil en almuerzo hoy» o «Me pagaron 350 mil de diseño»</small>
+
+              {speechAvailable && !recording && (
+                <button
+                  type="button"
+                  className="fin-dictate-btn"
+                  disabled={analyzing || dictating}
+                  onClick={startDictation}
+                >
+                  <Mic size={15} />
+                  <span>{dictating ? "Escuchando dictado…" : "Dictado rápido sin esperar"}</span>
+                </button>
+              )}
             </div>
+
             <label className="fin-transcript-box">
-              <span>Texto detectado (puedes editarlo y procesarlo)</span>
+              <span>O escribe / edita lo que dijiste</span>
               <div className="fin-transcript-row">
                 <input
                   value={transcript}
@@ -562,10 +736,10 @@ export function QuickMovementModal({
           </div>
         )}
 
-        {aiNotice && (
-          <div className="fin-ai-confirm-banner" role="status">
-            <CheckCircle2 size={17} />
-            <span>{aiNotice}</span>
+        {aiStatus && (
+          <div className={aiStatus.ok ? "fin-ai-confirm-banner" : "fin-ai-warn-banner"} role="status">
+            {aiStatus.ok ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+            <span>{aiStatus.text}</span>
           </div>
         )}
 
@@ -578,12 +752,68 @@ export function QuickMovementModal({
         {loadingMeta ? (
           <p className="fin-loading">Cargando cuentas y categorías…</p>
         ) : accounts.length === 0 ? (
-          <div className="fin-empty">
-            <p>Primero crea al menos una cuenta líquida en la sección «Cuentas» para poder registrar ingresos o gastos.</p>
+          <div className="fin-no-accounts-box">
+            <div className="fin-no-accounts-head">
+              <span className="fin-no-accounts-icon">
+                <Wallet size={20} />
+              </span>
+              <div>
+                <strong>Aún no tienes cuentas líquidas</strong>
+                <p>Crea tu primera cuenta aquí mismo para guardar este movimiento, o ve a la sección Cuentas.</p>
+              </div>
+            </div>
+
+            <form onSubmit={(e) => void createQuickAccount(e)} className="fin-quick-account-form">
+              <div className="fin-quick-chips" role="group" aria-label="Sugerencias de cuenta">
+                {(
+                  [
+                    ["Efectivo", "cash"],
+                    ["Cuenta bancaria", "bank"],
+                    ["Nequi / Billetera", "wallet"],
+                  ] as const
+                ).map(([label, k]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={quickAccName === label ? "is-active" : ""}
+                    onClick={() => {
+                      setQuickAccName(label);
+                      setQuickAccKind(k);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="fin-two">
+                <input
+                  value={quickAccName}
+                  onChange={(e) => setQuickAccName(e.target.value)}
+                  placeholder="Nombre de la cuenta"
+                  maxLength={120}
+                  required
+                />
+                <select value={quickAccKind} onChange={(e) => setQuickAccKind(e.target.value as "cash" | "bank" | "wallet")}>
+                  <option value="cash">Efectivo</option>
+                  <option value="bank">Banco</option>
+                  <option value="wallet">Billetera</option>
+                </select>
+              </div>
+              <div className="fin-no-accounts-actions">
+                <button type="submit" className="fin-primary" disabled={creatingAccount}>
+                  <Plus size={16} />
+                  <span>{creatingAccount ? "Creando cuenta…" : "Crear cuenta aquí"}</span>
+                </button>
+                <button type="button" className="fin-lock-btn-secondary" onClick={onGoToAccounts}>
+                  <span>Ir a Cuentas</span>
+                  <ArrowRight size={15} />
+                </button>
+              </div>
+            </form>
           </div>
         ) : (
           showForm && (
-            <form onSubmit={(e) => void submitMovement(e)} className="fin-modal-form">
+            <form onSubmit={(e) => void submitMovement(e)} className="fin-modal-form fin-tab-pane">
               {needsConfirm && <span className="fin-confirm-title">Confirma los datos antes de subir a Movimientos</span>}
               <div className="fin-two">
                 <label>
