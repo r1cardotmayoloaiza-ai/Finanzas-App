@@ -32,21 +32,22 @@ export function PrivateShell({dashboard,operations,logout,url,publicKey,producti
  const [modalKind,setModalKind]=useState<'expense'|'income'|null>(null);
  const [lockConfig,setLockConfig]=useState<ReturnType<typeof readLockConfig>>(null);
  const [locked,setLocked]=useState(false);
+ const [lockReady,setLockReady]=useState(false);
  const hiddenAt=useRef<number|null>(null);
  useEffect(()=>{try{const raw=localStorage.getItem('finanza:preferences');if(raw){const p=JSON.parse(raw);if(['system','light','dark'].includes(p.theme))setTheme(p.theme);setSimple(p.simple===true);setHidden(p.hidden===true);setCollapsed(p.collapsed===true)}}catch{}},[]);
  useEffect(()=>{
   const cfg=readLockConfig();
   setLockConfig(cfg);
-  if(cfg?.enabled){
-   try{if(sessionStorage.getItem(LOCK_SESSION_KEY)!=='1')setLocked(true);}catch{setLocked(true);}
-  }
+  if(cfg?.enabled)setLocked(true);
+  setLockReady(true);
   const onVis=()=>{
    const latest=readLockConfig();
    if(!latest?.enabled)return;
    if(document.visibilityState==='hidden'){hiddenAt.current=Date.now();}
-   else if(hiddenAt.current&&Date.now()-hiddenAt.current>90000){
+   else if(hiddenAt.current){
     try{sessionStorage.removeItem(LOCK_SESSION_KEY);}catch{}
     setLocked(true);
+    hiddenAt.current=null;
    }
   };
   document.addEventListener('visibilitychange',onVis);
@@ -61,6 +62,7 @@ export function PrivateShell({dashboard,operations,logout,url,publicKey,producti
  const showDashboard=dashboardViews.includes(active),showHistory=active==='Movimientos',showOperations=operationsViews.includes(active),showPreferences=['Mi cuenta','Configuración'].includes(active);
  const showProfile=active==='Mi perfil'||onboardingOpen; const showTools=['Herramientas','Calculadoras financieras','Mi futuro financiero'].includes(active); const showBudgets=active==='Presupuestos'; const showCalendar=active==='Calendario'; const showReports=active==='Informes'; const showGuides=active==='Academia financiera'; const showSupport=active==='Ayuda y soporte'||active==='Solicitar mejoras'; const showWealth=active==='Mi patrimonio'; const showAssistant=active==='Asistente'; const showPockets=active==='Bolsillos de ahorro'; const showSales=active==='Metas de ventas'; const commercial=active==='Suscripción'?'subscription':active==='Referidos'?'referrals':null; const planningKind=active==='Ahorros'||active==='Mi crecimiento'?'goal':active==='Recordatorios'?'reminder':null; const pending=!showDashboard&&!showHistory&&!showOperations&&!showPreferences&&!showProfile&&!showTools&&!showBudgets&&!showCalendar&&!showReports&&!showGuides&&!showSupport&&!showWealth&&!showAssistant&&!showPockets&&!showSales&&!commercial&&!planningKind;
  const activeSection=sectionFor(active)?.title;
+ if(!lockReady)return <div className="fin-lock-loading" role="status">Abriendo FINANZA…</div>;
  return <div className={`fin-app ${simple?'fin-simple':''} ${profile?.text_size==='large'?'f3-large-text':''} ${hidden?'fin-hide-values':''} ${collapsed?'fin-collapsed':''}`} data-theme={theme} data-private-view={active}>
   <AppLockGate locked={locked} config={lockConfig} onUnlock={unlock} logout={logout}/>
   <QuickMovementModal open={modalKind!==null} initialKind={modalKind||'expense'} url={url} publicKey={publicKey} onClose={()=>setModalKind(null)} onSaved={()=>{setModalKind(null);navigate('Movimientos');}} onGoToAccounts={()=>{setModalKind(null);navigate('Cuentas');}}/>

@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Fingerprint, Grid3x3, Lock, ShieldCheck, Trash2 } from "lucide-react";
+import { Fingerprint, Grid3x3, KeyRound, Lock, ShieldCheck, Trash2 } from "lucide-react";
 
 type LockConfig = {
   enabled: boolean;
   salt: string;
   patternHash: string;
+  method?: "pattern" | "pin";
   biometricId?: string;
 };
 
@@ -35,6 +36,12 @@ async function hashPattern(salt: string, pattern: number[]): Promise<string> {
   const data = new TextEncoder().encode(`${salt}:${pattern.join("-")}`);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return toBase64Url(digest);
+}
+
+async function hashPin(salt: string, pin: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 210000 }, key, 256);
+  return toBase64Url(bits);
 }
 
 function randomBytes(length: number): Uint8Array<ArrayBuffer> {
@@ -182,6 +189,7 @@ export function AppLockGate({
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState("");
 
   const tryBiometric = useCallback(async () => {
     if (!config?.biometricId || typeof PublicKeyCredential === "undefined" || !navigator.credentials) return;
@@ -199,7 +207,7 @@ export function AppLockGate({
       if (cred) onUnlock();
       else setError("No se pudo verificar el desbloqueo del dispositivo.");
     } catch {
-      setError("Usa tu patrón o vuelve a intentar con el desbloqueo del dispositivo.");
+      setError("Usa tu PIN o patrón, o vuelve a intentar con el dispositivo.");
     } finally {
       setBusy(false);
     }
@@ -227,16 +235,24 @@ export function AppLockGate({
       setError("Patrón incorrecto. Inténtalo de nuevo.");
     }
   };
+  const verifyPin = async () => {
+    if (!/^\d{6}$/.test(pin)) { setError("Ingresa tu PIN de 6 dígitos."); return; }
+    setBusy(true);
+    try {
+      if (await hashPin(config.salt, pin) === config.patternHash) { setPin(""); setError(""); onUnlock(); }
+      else { setPin(""); setError("PIN incorrecto. Inténtalo de nuevo."); }
+    } finally { setBusy(false); }
+  };
 
   return (
     <div className="fin-lock-overlay" role="dialog" aria-modal="true" aria-labelledby="fin-lock-title">
       <div className="fin-lock-card">
         <img src="/finanza-isotipo.png" alt="FINANZA" width={54} height={54} className="fin-lock-logo" />
-        <span className="fin-eyebrow">ACCESO PROTEGIDO</span>
+        <span className="fin-eyebrow">ACCESO RÁPIDO</span>
         <h2 id="fin-lock-title">Desbloquea FINANZA</h2>
-        <p>{config.biometricId ? "Usa el desbloqueo de tu dispositivo o dibuja tu patrón para continuar." : "Dibuja tu patrón para continuar."}</p>
+        <p>{config.method === "pin" ? "Ingresa tu PIN de 6 dígitos para continuar." : "Dibuja tu patrón para continuar."}</p>
 
-        <PatternPad onComplete={(p) => void verifyPattern(p)} error={Boolean(error)} disabled={busy} />
+        {config.method === "pin" ? <form className="fin-lock-pin" onSubmit={e => { e.preventDefault(); void verifyPin(); }}><label htmlFor="fin-unlock-pin">Tu PIN</label><input id="fin-unlock-pin" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g, "").slice(0,6))} required /><button className="fin-primary" disabled={busy || pin.length!==6}>Desbloquear</button></form> : <PatternPad onComplete={(p) => void verifyPattern(p)} error={Boolean(error)} disabled={busy} />}
 
         {error && (
           <p className="fin-lock-error" role="alert">
@@ -248,7 +264,7 @@ export function AppLockGate({
           {config.biometricId && (
             <button type="button" className="fin-primary" disabled={busy} onClick={() => void tryBiometric()}>
               <Fingerprint size={18} />
-              <span>{busy ? "Verificando…" : "Usar desbloqueo del dispositivo"}</span>
+              <span>{busy ? "Verificando…" : "Usar huella o desbloqueo del dispositivo"}</span>
             </button>
           )}
           <form action={logout}>
@@ -273,6 +289,9 @@ export function AppLockSettings({
 }) {
   const [stage, setStage] = useState<"idle" | "first" | "confirm">("idle");
   const [firstPattern, setFirstPattern] = useState<number[]>([]);
+  const [method, setMethod] = useState<"pattern" | "pin">("pin");
+  const [pin, setPin] = useState("");
+  const [firstPin, setFirstPin] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [biometricSupported, setBiometricSupported] = useState(false);
@@ -317,6 +336,7 @@ export function AppLockSettings({
         enabled: true,
         salt,
         patternHash,
+        method: "pattern",
         biometricId: config?.biometricId,
       };
       saveLockConfig(next);
@@ -327,9 +347,19 @@ export function AppLockSettings({
     }
   };
 
+  const handlePinStep = async () => {
+    setError("");
+    if (!/^\d{6}$/.test(pin)) { setError("El PIN debe tener 6 dígitos."); return; }
+    if (stage === "first") { setFirstPin(pin); setPin(""); setStage("confirm"); setStatus("Ingresa el mismo PIN para confirmarlo."); return; }
+    if (pin !== firstPin) { setPin(""); setFirstPin(""); setStage("first"); setError("Los PIN no coinciden. Inténtalo de nuevo."); return; }
+    const salt = toBase64Url(randomBytes(16));
+    const next: LockConfig = { enabled: true, method: "pin", salt, patternHash: await hashPin(salt, pin), biometricId: config?.biometricId };
+    saveLockConfig(next); onChange(next); setPin(""); setFirstPin(""); setStage("idle"); setStatus("PIN configurado en este dispositivo.");
+  };
+
   const registerBiometric = async () => {
     if (!config?.enabled) {
-      setError("Primero crea tu patrón de respaldo.");
+      setError("Primero crea tu PIN o patrón de respaldo.");
       return;
     }
     setError("");
@@ -378,9 +408,9 @@ export function AppLockSettings({
     <section className="fin-panel fin-lock-settings" id="seguridad-acceso">
       <div>
         <span className="fin-eyebrow">SEGURIDAD DEL DISPOSITIVO</span>
-        <div className="fin-lock-heading"><span className="fin-lock-heading-icon" aria-hidden="true"><Fingerprint size={24} /></span><div><h2>Acceso rápido en este dispositivo</h2><span className="fin-lock-subtitle">HUELLA · PATRÓN</span></div></div>
+        <div className="fin-lock-heading"><span className="fin-lock-heading-icon" aria-hidden="true"><Fingerprint size={24} /></span><div><h2>Acceso rápido en este dispositivo</h2><span className="fin-lock-subtitle">HUELLA · PIN · PATRÓN</span></div></div>
         <p>
-          Si mantienes tu sesión abierta, puedes configurar una pantalla de bloqueo local con un patrón y, si tu dispositivo lo permite, su método de desbloqueo.
+          Elige un PIN o patrón y activa también la huella o el desbloqueo de tu dispositivo si está disponible.
         </p>
       </div>
 
@@ -399,10 +429,12 @@ export function AppLockSettings({
 
       {stage === "idle" ? (
         <div className="fin-lock-controls">
+          <button type="button" className="fin-primary" onClick={()=>{setMethod("pin");setStage("first");setPin("");setFirstPin("");setError("");setStatus("");}}><KeyRound size={18}/><span>{config?.method === "pin" ? "Cambiar PIN" : "Crear PIN"}</span></button>
           <button
             type="button"
-            className="fin-primary"
+            className="fin-lock-btn-secondary"
             onClick={() => {
+              setMethod("pattern");
               setStage("first");
               setError("");
               setStatus("Dibuja un patrón uniendo al menos 4 puntos.");
@@ -412,12 +444,14 @@ export function AppLockSettings({
             <span>{config?.enabled ? "Cambiar patrón" : "Crear patrón"}</span>
           </button>
 
-          {biometricSupported && config?.enabled && (
-            <button type="button" className="fin-lock-btn-secondary" onClick={() => void registerBiometric()}>
+          {biometricSupported && (
+            <button type="button" className="fin-lock-btn-secondary" disabled={!config?.enabled} onClick={() => void registerBiometric()}>
               <Fingerprint size={18} />
-              <span>{config.biometricId ? "Reconfigurar desbloqueo del dispositivo" : "Activar desbloqueo del dispositivo"}</span>
+              <span>{config?.biometricId ? "Reconfigurar huella o dispositivo" : "Activar huella o dispositivo"}</span>
             </button>
           )}
+          {biometricSupported && !config?.enabled && <p className="fin-muted">Primero crea tu PIN o patrón; después podrás activar la huella.</p>}
+          {!biometricSupported && <p className="fin-muted">La huella o el desbloqueo del dispositivo no están disponibles en este navegador.</p>}
 
           {config?.enabled && (
             <button type="button" className="fin-lock-btn-danger" onClick={disableLock}>
@@ -429,15 +463,16 @@ export function AppLockSettings({
       ) : (
         <div className="fin-lock-setup">
           <p className="fin-lock-step-label">
-            {stage === "first" ? "Paso 1 de 2 · Dibuja tu nuevo patrón" : "Paso 2 de 2 · Confirma tu patrón"}
+            {method === "pin" ? (stage === "first" ? "Paso 1 de 2 · Crea tu PIN de 6 dígitos" : "Paso 2 de 2 · Confirma tu PIN") : (stage === "first" ? "Paso 1 de 2 · Dibuja tu nuevo patrón" : "Paso 2 de 2 · Confirma tu patrón")}
           </p>
-          <PatternPad onComplete={(p) => void handlePatternStep(p)} error={Boolean(error)} />
+          {method === "pin" ? <form className="fin-lock-pin" onSubmit={e=>{e.preventDefault();void handlePinStep();}}><label htmlFor="fin-setup-pin">PIN de 6 dígitos</label><input id="fin-setup-pin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g, "").slice(0,6))} required/><button className="fin-primary" disabled={pin.length!==6}>{stage === "first" ? "Continuar" : "Guardar PIN"}</button></form> : <PatternPad onComplete={(p) => void handlePatternStep(p)} error={Boolean(error)} />}
           <button
             type="button"
             className="fin-lock-btn-secondary"
             onClick={() => {
               setStage("idle");
               setFirstPattern([]);
+              setPin(""); setFirstPin("");
               setError("");
               setStatus("");
             }}
