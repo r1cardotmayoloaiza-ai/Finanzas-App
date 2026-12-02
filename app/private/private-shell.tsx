@@ -21,6 +21,7 @@ import {MovementHistory} from './movement-history';
 import {PrivateObligations} from './private-obligations';
 import {ContactDetails} from './contact-details';
 import {AppLockGate,AppLockSettings,LOCK_SESSION_KEY,readLockConfig} from './app-lock';
+import {shouldLockAfterBackground} from '../../lib/lock-timeout.mjs';
 import {QuickMovementModal} from './quick-movement-modal';
 import './private.css';
 type Theme='system'|'light'|'dark';
@@ -45,8 +46,10 @@ export function PrivateShell({dashboard,operations,logout,url,publicKey,producti
    if(!latest?.enabled)return;
    if(document.visibilityState==='hidden'){hiddenAt.current=Date.now();}
    else if(hiddenAt.current){
-    try{sessionStorage.removeItem(LOCK_SESSION_KEY);}catch{}
-    setLocked(true);
+    if(shouldLockAfterBackground(hiddenAt.current,Date.now())){
+     try{sessionStorage.removeItem(LOCK_SESSION_KEY);}catch{}
+     setLocked(true);
+    }
     hiddenAt.current=null;
    }
   };

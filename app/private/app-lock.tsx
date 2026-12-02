@@ -190,6 +190,7 @@ export function AppLockGate({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pin, setPin] = useState("");
+  const verifyingPin = useRef(false);
 
   const tryBiometric = useCallback(async () => {
     if (!config?.biometricId || typeof PublicKeyCredential === "undefined" || !navigator.credentials) return;
@@ -235,13 +236,15 @@ export function AppLockGate({
       setError("Patrón incorrecto. Inténtalo de nuevo.");
     }
   };
-  const verifyPin = async () => {
-    if (!/^\d{6}$/.test(pin)) { setError("Ingresa tu PIN de 6 dígitos."); return; }
+  const verifyPin = async (value: string) => {
+    if (!/^\d{6}$/.test(value) || verifyingPin.current) return;
+    verifyingPin.current = true;
     setBusy(true);
     try {
-      if (await hashPin(config.salt, pin) === config.patternHash) { setPin(""); setError(""); onUnlock(); }
+      if (await hashPin(config.salt, value) === config.patternHash) { setPin(""); setError(""); onUnlock(); }
       else { setPin(""); setError("PIN incorrecto. Inténtalo de nuevo."); }
-    } finally { setBusy(false); }
+    } catch { setPin(""); setError("No se pudo validar el PIN. Inténtalo de nuevo."); }
+    finally { verifyingPin.current = false; setBusy(false); }
   };
 
   return (
@@ -252,7 +255,7 @@ export function AppLockGate({
         <h2 id="fin-lock-title">Desbloquea FINANZA</h2>
         <p>{config.method === "pin" ? "Ingresa tu PIN de 6 dígitos para continuar." : "Dibuja tu patrón para continuar."}</p>
 
-        {config.method === "pin" ? <form className="fin-lock-pin" onSubmit={e => { e.preventDefault(); void verifyPin(); }}><label htmlFor="fin-unlock-pin">Tu PIN</label><input id="fin-unlock-pin" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g, "").slice(0,6))} required /><button className="fin-primary" disabled={busy || pin.length!==6}>Desbloquear</button></form> : <PatternPad onComplete={(p) => void verifyPattern(p)} error={Boolean(error)} disabled={busy} />}
+        {config.method === "pin" ? <form className="fin-lock-pin" onSubmit={e => { e.preventDefault(); void verifyPin(pin); }}><label htmlFor="fin-unlock-pin">Tu PIN</label><input id="fin-unlock-pin" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} value={pin} disabled={busy} onChange={e=>{const value=e.target.value.replace(/\D/g, "").slice(0,6);setPin(value);setError("");if(value.length===6)void verifyPin(value);}} required /><span className="fin-lock-hint" aria-live="polite">{busy ? "Verificando…" : "Se abrirá automáticamente al completar tu PIN."}</span></form> : <PatternPad onComplete={(p) => void verifyPattern(p)} error={Boolean(error)} disabled={busy} />}
 
         {error && (
           <p className="fin-lock-error" role="alert">
@@ -269,7 +272,7 @@ export function AppLockGate({
           )}
           <form action={logout}>
             <button type="submit" className="fin-lock-signout">
-              Cerrar sesión e ingresar con otro usuario
+              Usar otra cuenta
             </button>
           </form>
         </div>
@@ -381,7 +384,7 @@ export function AppLockSettings({
           authenticatorSelection: {
             authenticatorAttachment: "platform",
             userVerification: "required",
-            residentKey: "preferred",
+            residentKey: "discouraged",
           },
           timeout: 60000,
         },
@@ -391,8 +394,12 @@ export function AppLockSettings({
       saveLockConfig(next);
       onChange(next);
       setStatus("Desbloqueo local del dispositivo activado.");
-    } catch {
-      setError("No se pudo activar el desbloqueo en este navegador o fue cancelado.");
+    } catch (error) {
+      const name = error instanceof DOMException ? error.name : "";
+      if (name === "NotAllowedError" || name === "AbortError") setError("No se completó la activación. Comprueba el bloqueo de pantalla y la huella del teléfono, y vuelve a intentarlo desde Chrome o Safari.");
+      else if (name === "SecurityError") setError("Este navegador o dirección no permite activar el desbloqueo. Abre FINANZA directamente en Chrome o Safari.");
+      else if (name === "NotSupportedError") setError("Este dispositivo o navegador no admite este tipo de desbloqueo. Actualiza el navegador y comprueba el bloqueo de pantalla.");
+      else setError("No se pudo activar el desbloqueo en este dispositivo. Verifica que tenga huella o bloqueo de pantalla configurado e inténtalo de nuevo.");
     }
   };
 

@@ -299,6 +299,9 @@
 .fin-lock-card .fin-lock-pin input{background:#0b1932;color:#fff;border-color:#526b94}
 .fin-lock-pin button{width:100%}
 .fin-lock-pin button:disabled{opacity:.55;cursor:not-allowed}
+.fin-lock-hint{color:#b9cae4;font-size:12px;line-height:1.45;text-align:center}
+.fin-lock-card .fin-lock-signout{border:0;background:transparent;color:#b9cae4;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.fin-lock-card .fin-lock-signout:hover{color:#fff}
 @media(max-width:700px){
  .fin-app .fin-header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'brand actions' 'copy copy';align-items:center;gap:24px 8px;margin-bottom:24px}
  .fin-app .fin-mobile-brand{grid-area:brand;display:flex;align-items:center;gap:8px;min-width:0;color:var(--fin-ink);font-size:16px;font-weight:850;letter-spacing:.08em}
