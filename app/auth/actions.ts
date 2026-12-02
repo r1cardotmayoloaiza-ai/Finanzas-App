@@ -1,4 +1,5 @@
 "use server";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSupabaseServer } from "../../lib/supabase/server";
 import { authCallbackOrigin, googleAuthEnabled } from "../../lib/auth-environment";
@@ -7,8 +8,23 @@ function localAppUrl() {
   return authCallbackOrigin();
 }
 
+async function persistConsentCookie() {
+  const store = await cookies();
+  store.set("finanza_consent", "1", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 60 * 60 * 24 * 365,
+    path: "/",
+  });
+}
+
 export async function loginWithGoogle(form: FormData) {
-  if (!googleAuthEnabled() || form.get("test_conditions") !== "on" || form.get("test_privacy") !== "on") redirect("/auth?error=acceso");
+  const store = await cookies();
+  const hasCookie = store.get("finanza_consent")?.value === "1";
+  const acceptedInForm = form.get("test_conditions") === "on" && form.get("test_privacy") === "on";
+  if (!googleAuthEnabled() || (!hasCookie && !acceptedInForm)) redirect("/auth?error=acceso");
+  if (acceptedInForm) await persistConsentCookie();
   let oauthUrl: string | null = null;
   try {
     const client = await createSupabaseServer();
@@ -37,6 +53,7 @@ export async function signup(form: FormData) {
   if (!email || password.length < 8 || password !== String(form.get("confirm_password") || "") || !first || first.length > 60 || !last || last.length > 60 || form.get("test_conditions") !== "on" || form.get("test_privacy") !== "on") redirect("/auth?error=registro");
   let success = false;
   try { const client = await createSupabaseServer(); const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: `${localAppUrl()}/auth/callback`, data: { first_name: first, last_name: last } } }); success = !error; } catch { /* Do not expose service details. */ }
+  if (success) await persistConsentCookie();
   redirect(success ? "/auth?status=registro" : "/auth?error=registro");
 }
 
