@@ -165,6 +165,7 @@ export function QuickMovementModal({
   const [audioData, setAudioData] = useState<{ base64: string; mimeType: string } | null>(null);
 
   const [analyzing, setAnalyzing] = useState(false);
+  const [aiConsent, setAiConsent] = useState(false);
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [aiStatus, setAiStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState("");
@@ -246,6 +247,7 @@ export function QuickMovementModal({
     setPhotoData(null);
     setTranscript("");
     setAudioData(null);
+    setAiConsent(false);
     setNeedsConfirm(false);
     setAiStatus(null);
     setError("");
@@ -329,11 +331,16 @@ export function QuickMovementModal({
     overrideTranscript?: string,
     overrideAudio?: { base64: string; mimeType: string } | null
   ) => {
+    if (!aiConsent) {
+      setError("Autoriza el procesamiento antes de analizar el contenido.");
+      return;
+    }
     setAnalyzing(true);
     setError("");
     setAiStatus(null);
     try {
       const payload = {
+        consentToProcessing: true,
         mode: targetMode,
         defaultKind: kind,
         base64: targetMode === "image" ? photoData?.base64 : (overrideAudio ?? audioData)?.base64,
@@ -372,6 +379,10 @@ export function QuickMovementModal({
   };
 
   const startRecording = async () => {
+    if (!aiConsent) {
+      setError("Autoriza el procesamiento antes de grabar.");
+      return;
+    }
     setError("");
     setAiStatus(null);
     setAudioData(null);
@@ -452,6 +463,10 @@ export function QuickMovementModal({
   };
 
   const startDictation = () => {
+    if (!aiConsent) {
+      setError("Autoriza el procesamiento antes de usar el dictado.");
+      return;
+    }
     const SpeechCtor =
       (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
@@ -681,6 +696,13 @@ export function QuickMovementModal({
               </button>
             </div>
 
+            {mode !== "manual" && (
+              <label className="fin-ai-consent">
+                <input type="checkbox" checked={aiConsent} disabled={recording || analyzing || dictating} onChange={(event) => setAiConsent(event.target.checked)} />
+                <span>Autorizo analizar este contenido. La foto, el audio o el texto y las categorías pueden enviarse a Google o OpenAI, según el proveedor configurado. El dictado rápido puede usar el servicio de voz del navegador. <a href="/privacidad" target="_blank" rel="noopener noreferrer">Consultar privacidad</a>.</span>
+              </label>
+            )}
+
             {mode === "photo" && (
               <div className="fin-ai-panel fin-tab-pane">
                 <div className="fin-photo-actions">
@@ -701,7 +723,7 @@ export function QuickMovementModal({
                     <button
                       type="button"
                       className="fin-primary"
-                      disabled={analyzing}
+                      disabled={analyzing || !aiConsent}
                       onClick={() => void analyzeWithAI("image")}
                     >
                       {analyzing ? <Loader2 size={17} className="fin-spin" /> : <Sparkles size={17} />}
@@ -734,7 +756,7 @@ export function QuickMovementModal({
                     <button
                       type="button"
                       className={`fin-mic-btn ${recording ? "is-recording" : ""}`}
-                      disabled={analyzing || dictating}
+                      disabled={analyzing || dictating || (!recording && !aiConsent)}
                       aria-label={recording ? "Detener grabación" : "Grabar audio"}
                       onClick={recording ? stopRecording : () => void startRecording()}
                     >
@@ -755,7 +777,7 @@ export function QuickMovementModal({
                     <button
                       type="button"
                       className="fin-dictate-btn"
-                      disabled={analyzing || dictating}
+                      disabled={analyzing || dictating || !aiConsent}
                       onClick={startDictation}
                     >
                       <Mic size={15} />
@@ -775,7 +797,7 @@ export function QuickMovementModal({
                     <button
                       type="button"
                       className="fin-lock-btn-secondary"
-                      disabled={analyzing || !transcript.trim()}
+                      disabled={analyzing || !transcript.trim() || !aiConsent}
                       onClick={() => void analyzeWithAI("text", transcript, null)}
                     >
                       <Sparkles size={15} />

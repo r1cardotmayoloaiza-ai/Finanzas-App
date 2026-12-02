@@ -134,6 +134,7 @@
 .fin-mode-tabs button.is-active{background:var(--fin-surface);color:var(--fin-ink);box-shadow:0 2px 8px rgba(10,25,55,.12)}
 .fin-tab-pane{animation:finTabFade .22s cubic-bezier(.22,1,.36,1) both}
 .fin-ai-panel{display:grid;gap:12px}
+.fin-ai-consent{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--fin-line);border-radius:12px;color:var(--fin-ink);font-size:13px;line-height:1.5}.fin-ai-consent input{flex:none;width:20px;height:20px;margin:2px 0;accent-color:#008e83}.fin-ai-consent a{color:var(--fin-blue);text-decoration:underline}
 .fin-photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fin-ai-upload{position:relative;overflow:hidden;min-height:48px;border-radius:12px;background:linear-gradient(135deg,#1d6eff,#0ec9a4);color:#fff;font-weight:700;font-size:13px;display:flex!important;align-items:center;justify-content:center;gap:8px;cursor:pointer;padding:0 12px;transition:transform .14s,box-shadow .16s}
 .fin-ai-upload:active{transform:scale(.97)}
@@ -283,3 +284,23 @@
 }
 @media(prefers-reduced-motion:reduce){.fin-app .fin-mobile button,.fin-app .fin-mobile .fin-mobile-add svg,.fin-backdrop,.fin-quick-menu,.fin-modal-overlay,.fin-modal-card,.fin-tab-pane,.fin-mic-ring,.fin-spin{transition:none;animation:none}.fin-app .fin-mobile button:active,.fin-primary:active,.fin-icon:active,.fin-quick-choice:active{transform:none}}
 @media(prefers-color-scheme:dark){.fin-app[data-theme=system]{--fin-bg:#0e1728;--fin-surface:#172338;--fin-ink:#eef3ff;--fin-muted:#b6c4da;--fin-line:#34445d;--fin-blue:#83a7ff;--fin-soft:#243a5b;--fin-nav:#071020;--fin-bar-bg:rgba(11,23,44,.98);--fin-bar-border:rgba(131,167,255,.16);--fin-bar-shadow:0 -10px 30px rgba(3,9,22,.5);--fin-bar-item:rgba(240,246,255,.82);--fin-bar-item-hover:#ffffff;--fin-bar-active:#2ee59d;--fin-bar-add-text:#ffffff}.fin-app[data-theme=system] .fin-lock-btn-danger{border-color:#5b2b2b;background:#2f1719;color:#ffb4ad}}
+
+/* Marca móvil y ajustes de acceso */
+.fin-mobile-brand{display:none}
+.fin-lock-heading{display:flex;align-items:center;gap:14px;margin:14px 0}
+.fin-lock-heading-icon{width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:15px;background:linear-gradient(145deg,#1266df,#05a879);color:#fff;box-shadow:0 8px 22px #0b9f9540}
+.fin-lock-heading h2{margin:0 0 4px}
+.fin-lock-subtitle{font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--fin-blue)}
+.fin-lock-settings>small{display:block;line-height:1.55}
+@media(max-width:700px){
+ .fin-app .fin-header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'brand actions' 'copy copy';align-items:center;gap:24px 8px;margin-bottom:24px}
+ .fin-app .fin-mobile-brand{grid-area:brand;display:flex;align-items:center;gap:8px;min-width:0;color:var(--fin-ink);font-size:16px;font-weight:850;letter-spacing:.08em}
+ .fin-mobile-brand img{width:36px;height:36px;object-fit:contain;flex:none}
+ .fin-app .fin-header-copy{grid-area:copy;min-width:0}
+ .fin-app .fin-header-actions{grid-area:actions;align-self:center;gap:5px}
+ .fin-app .fin-header h1{font-size:clamp(25px,7vw,32px);margin:8px 0}
+ .fin-app .fin-header p{font-size:14px;line-height:1.5}
+ .fin-app .fin-header-actions .fin-icon,.fin-app .fin-header-actions .fin-signout,.fin-app .fin-header-actions .fin-register{width:42px;min-width:42px;height:42px;min-height:42px;border-radius:12px}
+ .fin-lock-controls{display:grid;grid-template-columns:1fr}
+ .fin-lock-controls button{width:100%}
+}

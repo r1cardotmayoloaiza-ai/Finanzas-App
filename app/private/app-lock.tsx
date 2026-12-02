@@ -197,9 +197,9 @@ export function AppLockGate({
         },
       });
       if (cred) onUnlock();
-      else setError("No se pudo verificar tu huella.");
+      else setError("No se pudo verificar el desbloqueo del dispositivo.");
     } catch {
-      setError("Usa tu patrón o vuelve a intentar con tu huella.");
+      setError("Usa tu patrón o vuelve a intentar con el desbloqueo del dispositivo.");
     } finally {
       setBusy(false);
     }
@@ -234,7 +234,7 @@ export function AppLockGate({
         <img src="/finanza-isotipo.png" alt="FINANZA" width={54} height={54} className="fin-lock-logo" />
         <span className="fin-eyebrow">ACCESO PROTEGIDO</span>
         <h2 id="fin-lock-title">Desbloquea FINANZA</h2>
-        <p>{config.biometricId ? "Usa tu huella o dibuja tu patrón para continuar." : "Dibuja tu patrón para continuar."}</p>
+        <p>{config.biometricId ? "Usa el desbloqueo de tu dispositivo o dibuja tu patrón para continuar." : "Dibuja tu patrón para continuar."}</p>
 
         <PatternPad onComplete={(p) => void verifyPattern(p)} error={Boolean(error)} disabled={busy} />
 
@@ -248,7 +248,7 @@ export function AppLockGate({
           {config.biometricId && (
             <button type="button" className="fin-primary" disabled={busy} onClick={() => void tryBiometric()}>
               <Fingerprint size={18} />
-              <span>{busy ? "Verificando…" : "Desbloquear con huella"}</span>
+              <span>{busy ? "Verificando…" : "Usar desbloqueo del dispositivo"}</span>
             </button>
           )}
           <form action={logout}>
@@ -360,9 +360,9 @@ export function AppLockSettings({
       const next: LockConfig = { ...config, biometricId: toBase64Url(cred.rawId) };
       saveLockConfig(next);
       onChange(next);
-      setStatus("Huella / biometría activada para desbloquear FINANZA.");
+      setStatus("Desbloqueo local del dispositivo activado.");
     } catch {
-      setError("No se pudo activar la huella en este navegador o fue cancelada.");
+      setError("No se pudo activar el desbloqueo en este navegador o fue cancelado.");
     }
   };
 
@@ -378,16 +378,16 @@ export function AppLockSettings({
     <section className="fin-panel fin-lock-settings" id="seguridad-acceso">
       <div>
         <span className="fin-eyebrow">SEGURIDAD DEL DISPOSITIVO</span>
-        <h2>Desbloqueo con huella y patrón</h2>
+        <div className="fin-lock-heading"><span className="fin-lock-heading-icon" aria-hidden="true"><Fingerprint size={24} /></span><div><h2>Acceso rápido en este dispositivo</h2><span className="fin-lock-subtitle">HUELLA · PATRÓN</span></div></div>
         <p>
-          Mantén tu sesión abierta sin volver a iniciar con Google cada vez. Protege la entrada en este teléfono con un patrón táctil y tu huella.
+          Si mantienes tu sesión abierta, puedes configurar una pantalla de bloqueo local con un patrón y, si tu dispositivo lo permite, su método de desbloqueo.
         </p>
       </div>
 
       <div className="fin-lock-status-row">
         <div className="fin-lock-badge">
           <ShieldCheck size={18} />
-          <span>{config?.enabled ? "Bloqueo rápido activado" : "Sin bloqueo rápido configurado"}</span>
+          <span>{config?.enabled ? "Pantalla local activada" : "Aún no configurado"}</span>
         </div>
         {config?.enabled && (
           <button type="button" className="fin-lock-btn-secondary" onClick={onLockNow}>
@@ -415,7 +415,7 @@ export function AppLockSettings({
           {biometricSupported && config?.enabled && (
             <button type="button" className="fin-lock-btn-secondary" onClick={() => void registerBiometric()}>
               <Fingerprint size={18} />
-              <span>{config.biometricId ? "Reconfigurar huella" : "Activar huella del dispositivo"}</span>
+              <span>{config.biometricId ? "Reconfigurar desbloqueo del dispositivo" : "Activar desbloqueo del dispositivo"}</span>
             </button>
           )}
 
@@ -458,7 +458,7 @@ export function AppLockSettings({
         </p>
       )}
       <small className="fin-muted">
-        Nota: Si pulsas «Salir» en el menú superior, cerrarás la sesión y volverá a pedir Google o tu contraseña. Usa «Bloquear ahora» si solo quieres cerrar la pantalla rápida.
+        Esta pantalla es una comodidad local y no sustituye el inicio de sesión ni protege los datos frente a alguien con acceso al navegador. Al cerrar sesión, tendrás que volver a iniciar con Google o tu contraseña.
       </small>
     </section>
   );
