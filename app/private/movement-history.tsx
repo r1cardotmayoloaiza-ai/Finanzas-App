@@ -2,7 +2,7 @@
 
 import {createBrowserClient} from '@supabase/ssr';
 import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {ArrowDownLeft, ArrowUpRight, Plus, RotateCcw, Search} from 'lucide-react';
+import {ArrowDownLeft, ArrowUpRight, RotateCcw, Search, SlidersHorizontal} from 'lucide-react';
 import {appConfig} from '../../lib/config';
 
 type Movement={id:string;kind:string;description:string;occurred_on:string;reverses_id:string|null};
@@ -12,7 +12,7 @@ const labels:Record<string,string>={income:'Ingreso',expense:'Gasto',transfer:'T
 const money=new Intl.NumberFormat(appConfig.locale,{style:'currency',currency:appConfig.currency,maximumFractionDigits:0});
 const pageSize=20;
 
-export function MovementHistory({url,publicKey,onQuickAdd}:{url:string;publicKey:string;onQuickAdd?:(kind:'expense'|'income')=>void}) {
+export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
  const client=useMemo(()=>createBrowserClient(url,publicKey),[url,publicKey]);
  const [page,setPage]=useState(0),[kind,setKind]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[query,setQuery]=useState(''),[search,setSearch]=useState('');
  const [account,setAccount]=useState(''),[category,setCategory]=useState(''),[contact,setContact]=useState(''),[status,setStatus]=useState('');
@@ -88,12 +88,9 @@ export function MovementHistory({url,publicKey,onQuickAdd}:{url:string;publicKey
     <h2>Movimientos</h2>
     <p>Consulta las operaciones guardadas en tu espacio.</p>
    </div>
-   {onQuickAdd&&<div className="fin-history-actions">
-    <button type="button" className="fin-lock-btn-secondary" onClick={()=>onQuickAdd('expense')}><Plus size={16}/><span>Nuevo gasto</span></button>
-    <button type="button" className="fin-primary" onClick={()=>onQuickAdd('income')}><Plus size={16}/><span>Nuevo ingreso</span></button>
-   </div>}
   </div>
-
+  <details className="fin-history-filters">
+  <summary><SlidersHorizontal size={16}/><span>Buscar y filtrar</span>{hasFilters&&<span className="fin-filters-active">Filtros activos</span>}</summary>
   <form className="fin-search-row" onSubmit={e=>{e.preventDefault();resetPage(()=>setSearch(query.trim()))}}>
    <label className="fin-search-field">
     <span className="sr-only">Buscar concepto</span>
@@ -116,6 +113,7 @@ export function MovementHistory({url,publicKey,onQuickAdd}:{url:string;publicKey
    </>}
   </div>
   {!advanced&&<p className="fin-muted"><small>Los filtros por cuenta, categoría, contacto y estado aún no están disponibles en este entorno.</small></p>}
+  </details>
 
   {error&&<p className="fin-alert" role="alert">{error}</p>}
   {loading?<p className="fin-loading">Cargando movimientos…</p>:rows.length===0?<div className="fin-empty"><p>No hay movimientos para esta búsqueda.</p></div>:<div className="fin-table-wrap">

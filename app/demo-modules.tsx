@@ -20,15 +20,15 @@ export const sectionFor = (active:string) => sections.find(section => section.it
 const displayName = (name:string) => ({"Mi dinero":"Resumen","Organización financiera":"Resumen","Mi crecimiento":"Resumen","Mi cuenta":"Resumen","Clientes y proveedores":"Contactos","Ahorros":"Sueños y metas","Deudas":"Deudas y préstamos","Recordatorios":"Compromisos"} as Record<string,string>)[name] || name;
 export function DemoNavigation({active,onNavigate}:{active:string;onNavigate:(name:string)=>void}) {
   const selected=sectionFor(active)?.title;
-  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.map(({title,icon:Icon,items})=><button type="button" title={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
+  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.map(({title,icon:Icon,items})=><button type="button" title={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(title==="Mi dinero"?"Movimientos":items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
 }
 export function SectionNavigation({active,onNavigate,priorities=[],profile}:{active:string;onNavigate:(name:string)=>void;priorities?:string[];profile?:string}) {
   const section=sectionFor(active); if(!section || section.items.length<2)return null;
-  const hidden=section.title==="Mi dinero"?["Ingresos","Gastos","Transferencias"]:[];
+  const hidden=section.title==="Mi dinero"?["Mi dinero","Ingresos","Gastos","Transferencias"]:[];
   const items=section.items.filter(item=>!hidden.includes(item));
   const pension=profile==='Pensionado'&&section.title==='Organización financiera';
   const secondary=['Cuentas por cobrar','Cuentas por pagar'];
-  const ordered=[items[0],...prioritize(items.slice(1),pension?['Presupuestos','Recordatorios','Deudas',...priorities]:priorities,item=>item)];
+  const ordered=section.title==="Mi dinero"?["Movimientos","Cuentas","Clientes y proveedores"]:[items[0],...prioritize(items.slice(1),pension?['Presupuestos','Recordatorios','Deudas',...priorities]:priorities,item=>item)];
   const tab=(item:string)=><button type="button" key={item} aria-current={active===item || (item==="Movimientos"&&hidden.includes(active))?"page":undefined} onClick={()=>onNavigate(item)}>{displayName(item)}</button>;
   return <nav className="f23-tabs" aria-label={`Secciones de ${section.title}`}>{ordered.filter(item=>!pension||!secondary.includes(item)||item===active).map(tab)}{pension&&<details className="profile-more"><summary>Más opciones</summary><div>{ordered.filter(item=>secondary.includes(item)&&item!==active).map(tab)}</div></details>}</nav>;
 }
