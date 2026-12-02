@@ -10,7 +10,7 @@ test('candidate migrations coexist and keep private tables isolated in embedded 
   const b = '00000000-0000-4000-8000-000000000002';
   try {
     await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key); insert into auth.users values ('${a}'),('${b}'); create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; grant usage on schema auth to authenticated,anon; grant execute on function auth.uid() to authenticated,anon;`);
-    for (const file of ['001_core.sql','002_operaciones.sql','003_catalogos_auditoria.sql','007_perfiles_onboarding_dev.sql','008_ingresos_esperados_candidata.sql','009_detalle_movimientos_candidata.sql','010_obligaciones_existentes_candidata.sql','011_intereses_obligaciones_candidata.sql']) {
+    for (const file of ['001_core.sql','002_operaciones.sql','003_catalogos_auditoria.sql','007_perfiles_onboarding_dev.sql','008_ingresos_esperados_candidata.sql','009_detalle_movimientos_candidata.sql','010_obligaciones_existentes_candidata.sql','011_intereses_obligaciones_candidata.sql','012_presupuestos_candidata.sql','013_planificacion_candidata.sql','015_bolsillos_candidata.sql','016_metas_ventas_candidata.sql']) {
       await db.exec(await readFile(`docs/sql/${file}`, 'utf8'));
     }
     const tables = await db.query(`select c.relname, c.relrowsecurity, has_table_privilege('anon', c.oid, 'select') as anon_select from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='finanza_core' and c.relkind='r' order by c.relname`);
