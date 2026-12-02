@@ -1,22 +1,23 @@
 "use client";
 
 import {createBrowserClient} from '@supabase/ssr';
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {ArrowDownLeft, ArrowUpRight, Plus, RotateCcw, Search} from 'lucide-react';
 import {appConfig} from '../../lib/config';
 
 type Movement={id:string;kind:string;description:string;occurred_on:string;reverses_id:string|null};
-type Entry={id:string;account_id:string;amount_cop:number};
+type Entry={id:string;operation_id?:string;account_id:string;amount_cop:number};
 type Option={id:string;name:string};
 const labels:Record<string,string>={income:'Ingreso',expense:'Gasto',transfer:'Transferencia',opening:'Saldo inicial',adjustment_in:'Ajuste positivo',adjustment_out:'Ajuste negativo',loan_received:'Préstamo recibido',loan_given:'Dinero prestado',loan_repayment:'Cobro de préstamo',debt_payment:'Abono a deuda',reversal:'Reversión',card_purchase:'Compra con tarjeta',card_payment:'Pago de tarjeta'};
 const money=new Intl.NumberFormat(appConfig.locale,{style:'currency',currency:appConfig.currency,maximumFractionDigits:0});
 const pageSize=20;
 
-export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
+export function MovementHistory({url,publicKey,onQuickAdd}:{url:string;publicKey:string;onQuickAdd?:(kind:'expense'|'income')=>void}) {
  const client=useMemo(()=>createBrowserClient(url,publicKey),[url,publicKey]);
  const [page,setPage]=useState(0),[kind,setKind]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[query,setQuery]=useState(''),[search,setSearch]=useState('');
  const [account,setAccount]=useState(''),[category,setCategory]=useState(''),[contact,setContact]=useState(''),[status,setStatus]=useState('');
  const [accounts,setAccounts]=useState<Option[]>([]),[categories,setCategories]=useState<Option[]>([]),[contacts,setContacts]=useState<Option[]>([]),[advanced,setAdvanced]=useState(false);
- const [rows,setRows]=useState<Movement[]>([]),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [rows,setRows]=useState<Movement[]>([]),[rowAmounts,setRowAmounts]=useState<Record<string,number>>({}),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [selected,setSelected]=useState<string|null>(null),[entries,setEntries]=useState<Entry[]|null>(null),[names,setNames]=useState<Record<string,string>>({});
  const [related,setRelated]=useState<{description:string;occurred_on:string}|null>(null);
  const request=useRef(0),detailRequest=useRef(0);
@@ -25,17 +26,47 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
   const workspace=await db.from('workspaces').select('id').order('created_at').limit(1);
   if(version!==request.current)return;
   if(workspace.error){setError('No fue posible cargar el espacio financiero.');setLoading(false);return;}
-  if(!workspace.data?.length){setRows([]);setMore(false);setLoading(false);return;}
+  if(!workspace.data?.length){setRows([]);setRowAmounts({});setMore(false);setLoading(false);return;}
   const wid=workspace.data[0].id;
   const [ac,ca,co,detail]=await Promise.all([db.from('accounts').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('categories').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('contacts').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('operation_details').select('operation_id').limit(0)]);
   if(version!==request.current)return;const ready=!ac.error&&!ca.error&&!co.error&&!detail.error;setAdvanced(ready);setAccounts(ac.data||[]);setCategories(ca.data||[]);setContacts(co.data||[]);
-  if(!ready&&(account||category||contact||status)){setRows([]);setError('No fue posible aplicar todos los filtros. Vuelve a cargar el historial.');setLoading(false);return;}
-  if(ready){const result=await db.rpc('search_movements',{p_workspace:wid,p_kind:kind||null,p_from:start||null,p_to:end||null,p_text:search||null,p_account:account||null,p_category:category||null,p_contact:contact||null,p_status:status||null,p_limit:pageSize+1,p_offset:page*pageSize});if(version!==request.current)return;if(result.error){setRows([]);setError('No fue posible cargar los filtros del historial.');}else{setRows((result.data||[]).slice(0,pageSize) as Movement[]);setMore((result.data||[]).length>pageSize)}setLoading(false);return;}
-  let q=db.from('operations').select('id,kind,description,occurred_on,reverses_id').eq('workspace_id',workspace.data[0].id).order('occurred_on',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize);
-  if(kind)q=q.eq('kind',kind);if(start)q=q.gte('occurred_on',start);if(end)q=q.lte('occurred_on',end);
-  if(search)q=q.ilike('description',`%${search.replace(/[\\%_]/g,'\\$&')}%`);
-  const result=await q;if(version!==request.current)return;
-  if(result.error){setRows([]);setError('No fue posible cargar los movimientos. Inténtalo de nuevo.');}else{setRows((result.data||[]).slice(0,pageSize) as Movement[]);setMore((result.data||[]).length>pageSize)}setLoading(false);
+  if(!ready&&(account||category||contact||status)){setRows([]);setRowAmounts({});setError('No fue posible aplicar todos los filtros. Vuelve a cargar el historial.');setLoading(false);return;}
+
+  let nextRows: Movement[] = [];
+  let hasMore = false;
+  if(ready){
+   const result=await db.rpc('search_movements',{p_workspace:wid,p_kind:kind||null,p_from:start||null,p_to:end||null,p_text:search||null,p_account:account||null,p_category:category||null,p_contact:contact||null,p_status:status||null,p_limit:pageSize+1,p_offset:page*pageSize});
+   if(version!==request.current)return;
+   if(result.error){setRows([]);setRowAmounts({});setError('No fue posible cargar los filtros del historial.');setLoading(false);return;}
+   nextRows=(result.data||[]).slice(0,pageSize) as Movement[];
+   hasMore=(result.data||[]).length>pageSize;
+  }else{
+   let q=db.from('operations').select('id,kind,description,occurred_on,reverses_id').eq('workspace_id',wid).order('occurred_on',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize);
+   if(kind)q=q.eq('kind',kind);if(start)q=q.gte('occurred_on',start);if(end)q=q.lte('occurred_on',end);
+   if(search)q=q.ilike('description',`%${search.replace(/[\\%_]/g,'\\$&')}%`);
+   const result=await q;if(version!==request.current)return;
+   if(result.error){setRows([]);setRowAmounts({});setError('No fue posible cargar los movimientos. Inténtalo de nuevo.');setLoading(false);return;}
+   nextRows=(result.data||[]).slice(0,pageSize) as Movement[];
+   hasMore=(result.data||[]).length>pageSize;
+  }
+
+  const amountsMap: Record<string, number> = {};
+  if (nextRows.length > 0) {
+    const ids = nextRows.map((r) => r.id);
+    const ent = await db.from('entries').select('operation_id,amount_cop').in('operation_id', ids);
+    if (version !== request.current) return;
+    if (!ent.error && ent.data) {
+      for (const row of nextRows) {
+        const list = (ent.data as { operation_id: string; amount_cop: number }[]).filter((e) => e.operation_id === row.id);
+        if (row.kind === 'transfer' || row.kind === 'card_payment') {
+          amountsMap[row.id] = list.reduce((max, e) => Math.max(max, Math.abs(Number(e.amount_cop))), 0);
+        } else {
+          amountsMap[row.id] = list.reduce((sum, e) => sum + Number(e.amount_cop), 0);
+        }
+      }
+    }
+  }
+  setRows(nextRows);setRowAmounts(amountsMap);setMore(hasMore);setLoading(false);
  },[client,page,kind,start,end,search,account,category,contact,status]);
  useEffect(()=>{void load();const refresh=()=>void load();window.addEventListener('finanza:refresh',refresh);return()=>{++request.current;++detailRequest.current;window.removeEventListener('finanza:refresh',refresh)}},[load]);
  async function showDetail(row:Movement){
@@ -48,10 +79,97 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
   if(version!==detailRequest.current)return;if(linked.error){setError('No fue posible comprobar la reversión asociada.');return}setRelated(linked.data);setEntries(records);
  }
  function resetPage(fn:()=>void){setPage(0);fn()}
- return <section className="fin-panel" aria-label="Historial financiero"><span className="fin-eyebrow">MI DINERO</span><h2>Movimientos</h2><p>Consulta las operaciones guardadas en tu espacio.</p>
-  <form className="fin-form" onSubmit={e=>{e.preventDefault();resetPage(()=>setSearch(query.trim()))}}><label>Buscar concepto<input value={query} onChange={e=>setQuery(e.target.value)} maxLength={120}/></label><button type="submit">Buscar</button></form>
-  <div className="fin-two"><label>Tipo<select value={kind} onChange={e=>resetPage(()=>setKind(e.target.value))}><option value="">Todos</option>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label>Desde<input type="date" value={start} max={end||undefined} onChange={e=>resetPage(()=>setStart(e.target.value))}/></label><label>Hasta<input type="date" value={end} min={start||undefined} onChange={e=>resetPage(()=>setEnd(e.target.value))}/></label></div>
-  {advanced?<div className="fin-two"><label>Cuenta<select value={account} onChange={e=>resetPage(()=>setAccount(e.target.value))}><option value="">Todas</option>{accounts.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Categoría<select value={category} onChange={e=>resetPage(()=>setCategory(e.target.value))}><option value="">Todas</option>{categories.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Contacto<select value={contact} onChange={e=>resetPage(()=>setContact(e.target.value))}><option value="">Todos</option>{contacts.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Estado<select value={status} onChange={e=>resetPage(()=>setStatus(e.target.value))}><option value="">Todos</option><option value="active">Vigente</option><option value="reversed">Revertido</option><option value="reversal">Reversión</option></select></label></div>:<p><small>Los filtros por cuenta, categoría, contacto y estado aún no están disponibles en este entorno.</small></p>}{error&&<p role="alert">{error}</p>}{loading?<p role="status">Cargando movimientos…</p>:rows.length===0?<p>No hay movimientos para esta búsqueda.</p>:<ul className="fin-list">{rows.map(row=><li key={row.id}><span><strong>{row.description}</strong><small>{labels[row.kind]||row.kind} · {row.occurred_on}{row.reverses_id?' · Reversión':''}</small>{selected===row.id&&(entries===null?<small>Cargando detalle…</small>:<span>{entries.map(entry=><small key={entry.id}>{names[entry.account_id]||'Cuenta'}: {money.format(Number(entry.amount_cop))}</small>)}{related&&<small>{row.reverses_id?'Operación original':'Revertida por'}: {related.description} · {related.occurred_on}</small>}</span>)}</span><button type="button" aria-expanded={selected===row.id} onClick={()=>void showDetail(row)}>{selected===row.id?'Cerrar detalle':'Ver detalle'}</button></li>)}</ul>}
-  <div><button type="button" disabled={page===0||loading} onClick={()=>setPage(p=>p-1)}>Anterior</button> <span>Página {page+1}</span> <button type="button" disabled={!more||loading} onClick={()=>setPage(p=>p+1)}>Siguiente</button></div>
+ const hasFilters=Boolean(kind||start||end||search||account||category||contact||status);
+ const clearFilters=()=>{setPage(0);setKind('');setStart('');setEnd('');setQuery('');setSearch('');setAccount('');setCategory('');setContact('');setStatus('');};
+ return <section className="fin-panel fin-history" aria-label="Historial financiero">
+  <div className="fin-history-head">
+   <div>
+    <span className="fin-eyebrow">MI DINERO</span>
+    <h2>Movimientos</h2>
+    <p>Consulta las operaciones guardadas en tu espacio.</p>
+   </div>
+   {onQuickAdd&&<div className="fin-history-actions">
+    <button type="button" className="fin-lock-btn-secondary" onClick={()=>onQuickAdd('expense')}><Plus size={16}/><span>Nuevo gasto</span></button>
+    <button type="button" className="fin-primary" onClick={()=>onQuickAdd('income')}><Plus size={16}/><span>Nuevo ingreso</span></button>
+   </div>}
+  </div>
+
+  <form className="fin-search-row" onSubmit={e=>{e.preventDefault();resetPage(()=>setSearch(query.trim()))}}>
+   <label className="fin-search-field">
+    <span className="sr-only">Buscar concepto</span>
+    <Search size={16}/>
+    <input value={query} onChange={e=>setQuery(e.target.value)} maxLength={120} placeholder="Buscar concepto o descripción…"/>
+   </label>
+   <button type="submit" className="fin-primary">Buscar</button>
+   {hasFilters&&<button type="button" className="fin-lock-btn-secondary" onClick={clearFilters}><RotateCcw size={15}/><span>Limpiar</span></button>}
+  </form>
+
+  <div className="fin-filters-grid">
+   <label>Tipo<select value={kind} onChange={e=>resetPage(()=>setKind(e.target.value))}><option value="">Todos</option>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+   <label>Desde<input type="date" value={start} max={end||undefined} onChange={e=>resetPage(()=>setStart(e.target.value))}/></label>
+   <label>Hasta<input type="date" value={end} min={start||undefined} onChange={e=>resetPage(()=>setEnd(e.target.value))}/></label>
+   {advanced&&<>
+    <label>Cuenta<select value={account} onChange={e=>resetPage(()=>setAccount(e.target.value))}><option value="">Todas</option>{accounts.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+    <label>Categoría<select value={category} onChange={e=>resetPage(()=>setCategory(e.target.value))}><option value="">Todas</option>{categories.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+    <label>Contacto<select value={contact} onChange={e=>resetPage(()=>setContact(e.target.value))}><option value="">Todos</option>{contacts.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+    <label>Estado<select value={status} onChange={e=>resetPage(()=>setStatus(e.target.value))}><option value="">Todos</option><option value="active">Vigente</option><option value="reversed">Revertido</option><option value="reversal">Reversión</option></select></label>
+   </>}
+  </div>
+  {!advanced&&<p className="fin-muted"><small>Los filtros por cuenta, categoría, contacto y estado aún no están disponibles en este entorno.</small></p>}
+
+  {error&&<p className="fin-alert" role="alert">{error}</p>}
+  {loading?<p className="fin-loading">Cargando movimientos…</p>:rows.length===0?<div className="fin-empty"><p>No hay movimientos para esta búsqueda.</p></div>:<div className="fin-table-wrap">
+   <table className="fin-table">
+    <thead>
+     <tr>
+      <th>Fecha</th>
+      <th>Concepto</th>
+      <th>Tipo</th>
+      <th className="is-right">Valor</th>
+      <th className="is-right">Detalle</th>
+     </tr>
+    </thead>
+    <tbody>
+     {rows.map(row=>{
+      const amt=rowAmounts[row.id];
+      const hasAmt=typeof amt==='number'&&!Number.isNaN(amt);
+      const isPositive=row.kind==='income'||row.kind==='loan_repayment'||row.kind==='adjustment_in'||(hasAmt&&amt>0);
+      return <Fragment key={row.id}>
+       <tr className={selected===row.id?'is-expanded':''}>
+        <td data-label="Fecha" className="fin-table-date">{row.occurred_on}</td>
+        <td data-label="Concepto">
+         <div className="fin-table-concept">
+          <span className={`fin-table-dot ${isPositive?'is-in':'is-out'}`}>{isPositive?<ArrowDownLeft size={14}/>:<ArrowUpRight size={14}/>}</span>
+          <div>
+           <strong>{row.description}</strong>
+           {row.reverses_id&&<small className="fin-muted">Reversión</small>}
+          </div>
+         </div>
+        </td>
+        <td data-label="Tipo"><span className="fin-tag">{labels[row.kind]||row.kind}</span></td>
+        <td data-label="Valor" className={`is-right fin-money ${isPositive?'fin-amt-in':'fin-amt-out'}`}>{hasAmt?`${amt>0?'+':''}${money.format(amt)}`:'—'}</td>
+        <td data-label="Detalle" className="is-right">
+         <button type="button" className="fin-detail-btn" aria-expanded={selected===row.id} onClick={()=>void showDetail(row)}>
+          {selected===row.id?'Ocultar':'Ver detalle'}
+         </button>
+        </td>
+       </tr>
+       {selected===row.id&&<tr className="fin-table-detail-row"><td colSpan={5}>
+        {entries===null?<small>Cargando detalle…</small>:<div className="fin-detail-pills">
+         {entries.map(entry=><span key={entry.id}>{names[entry.account_id]||'Cuenta'}: <b className="fin-money">{money.format(Number(entry.amount_cop))}</b></span>)}
+         {related&&<span>{row.reverses_id?'Operación original':'Revertida por'}: <b>{related.description} · {related.occurred_on}</b></span>}
+        </div>}
+       </td></tr>}
+      </Fragment>;
+     })}
+    </tbody>
+   </table>
+  </div>}
+
+  <div className="fin-pagination">
+   <button type="button" className="fin-lock-btn-secondary" disabled={page===0||loading} onClick={()=>setPage(p=>p-1)}>Anterior</button>
+   <span>Página {page+1}</span>
+   <button type="button" className="fin-lock-btn-secondary" disabled={!more||loading} onClick={()=>setPage(p=>p+1)}>Siguiente</button>
+  </div>
  </section>;
 }
