@@ -3,10 +3,11 @@ import { appConfig } from "../lib/config";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: `${appConfig.name} | Tus finanzas, claras`,
     short_name: appConfig.name,
     description: "Gestión personal y empresarial de ingresos, gastos, metas y presupuestos.",
-    start_url: "/private",
+    start_url: "/start",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
