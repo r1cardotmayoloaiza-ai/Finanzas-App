@@ -116,6 +116,7 @@ function blobToBase64(blob: Blob): Promise<string> {
 export function QuickMovementModal({
   open,
   initialKind,
+  initialAccountId,
   url,
   publicKey,
   onClose,
@@ -124,6 +125,7 @@ export function QuickMovementModal({
 }: {
   open: boolean;
   initialKind: MovementKind;
+  initialAccountId?: string;
   url: string;
   publicKey: string;
   onClose: () => void;
@@ -148,6 +150,7 @@ export function QuickMovementModal({
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [detailsAvailable, setDetailsAvailable] = useState(false);
   const [loadingMeta, setLoadingMeta] = useState(false);
+  const [metadataError, setMetadataError] = useState(false);
 
   const [showNewAccount, setShowNewAccount] = useState(false);
   const [quickAccName, setQuickAccName] = useState("Efectivo");
@@ -193,10 +196,12 @@ export function QuickMovementModal({
 
   const loadMetadata = useCallback(async () => {
     setLoadingMeta(true);
+    setMetadataError(false);
     setError("");
     try {
       const db = supabase.schema("finanza_core");
       const spaces = await db.from("workspaces").select("id").order("created_at").limit(1);
+      if (spaces.error) throw spaces.error;
       const wid = spaces.data?.[0]?.id as string | undefined;
       if (!wid) {
         setWorkspace("");
@@ -205,36 +210,53 @@ export function QuickMovementModal({
         return;
       }
       setWorkspace(wid);
-      const [ac, ca, co, det, ent] = await Promise.all([
-        db.from("accounts").select("id,name,kind").eq("workspace_id", wid).eq("archived", false).order("name").limit(200),
+      const [ca, co, det] = await Promise.all([
         db.from("categories").select("id,name,kind").eq("workspace_id", wid).order("name").limit(300),
         db.from("contacts").select("id,name").eq("workspace_id", wid).eq("archived", false).order("name").limit(300),
         db.from("operation_details").select("operation_id").limit(0),
-        db.from("entries").select("account_id,amount_cop").eq("workspace_id", wid).limit(2000),
       ]);
+      const accountRows: { id: string; name: string; kind: string }[] = [];
+      const entryRows: { account_id: string; amount_cop: number }[] = [];
+      for (let offset = 0;; offset += 500) {
+        const page = await db.from("accounts").select("id,name,kind").eq("workspace_id", wid).eq("archived", false).order("id").range(offset, offset + 499);
+        if (page.error) throw page.error;
+        accountRows.push(...page.data);
+        if (page.data.length < 500) break;
+      }
+      for (let offset = 0;; offset += 500) {
+        const page = await db.from("entries").select("account_id,amount_cop").eq("workspace_id", wid).order("id").range(offset, offset + 499);
+        if (page.error) throw page.error;
+        entryRows.push(...page.data);
+        if (page.data.length < 500) break;
+      }
       const balances = new Map<string, number>();
-      for (const e of (ent.data || []) as { account_id: string; amount_cop: number }[]) {
+      for (const e of entryRows) {
         balances.set(e.account_id, (balances.get(e.account_id) || 0) + Number(e.amount_cop));
       }
-      const liquid = ((ac.data || []) as { id: string; name: string; kind: string }[])
+      const liquid = accountRows
         .filter((a) => a.kind !== "credit_card")
         .map((a) => ({ ...a, balance: balances.get(a.id) || 0 }));
       setAccounts(liquid);
-      setAccountId((prev) => (prev && liquid.some((a) => a.id === prev) ? prev : liquid[0]?.id || ""));
+      setAccountId((prev) => initialAccountId ? (liquid.some(a => a.id === initialAccountId) ? initialAccountId : "") : (prev && liquid.some((a) => a.id === prev) ? prev : liquid[0]?.id || ""));
+      if (initialAccountId && !liquid.some(a => a.id === initialAccountId)) setError("La cuenta seleccionada ya no está disponible. Elige otra cuenta para continuar.");
       setCategories((ca.data || []) as Category[]);
       setContacts((co.data || []) as Contact[]);
       setDetailsAvailable(!ca.error && !co.error && !det.error);
     } catch {
+      setWorkspace(""); setAccounts([]); setAccountId("");
+      setMetadataError(true);
       setError("No se pudieron cargar tus cuentas.");
     } finally {
       setLoadingMeta(false);
     }
-  }, [supabase]);
+  }, [supabase, initialAccountId]);
 
   useEffect(() => {
     if (!open) return;
     setStep("amount");
+    setAccounts([]); setWorkspace("");
     setKind(initialKind);
+    setAccountId(initialAccountId || "");
     setMode("manual");
     setAmount("");
     setDescription("");
@@ -516,6 +538,7 @@ export function QuickMovementModal({
 
   const createQuickAccount = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (metadataError) return;
     const clean = quickAccName.trim();
     if (!clean || creatingAccount) return;
     setCreatingAccount(true);
@@ -552,6 +575,7 @@ export function QuickMovementModal({
     if (saving) return;
     const numericAmount = Number(amount);
     const cleanDesc = description.trim();
+    if (initialAccountId && accountId !== initialAccountId) { setError("La cuenta seleccionada ya no está disponible. Regresa a Cuentas e inténtalo de nuevo."); return; }
     if (!workspace || !accountId || !cleanDesc || !date || !Number.isSafeInteger(numericAmount) || numericAmount <= 0) {
       setError("Selecciona una cuenta para guardar el movimiento.");
       return;
@@ -888,6 +912,8 @@ export function QuickMovementModal({
 
             {loadingMeta ? (
               <p className="fin-loading">Cargando tus cuentas…</p>
+            ) : metadataError ? (
+              <button type="button" className="fin-lock-btn-secondary" onClick={() => void loadMetadata()}>Reintentar carga</button>
             ) : accounts.length === 0 || showNewAccount ? (
               <div className="fin-no-accounts-box">
                 <div className="fin-no-accounts-head">
@@ -957,7 +983,7 @@ export function QuickMovementModal({
             ) : (
               <form onSubmit={(e) => void submitMovement(e)} className="fin-modal-form">
                 <div className="fin-account-cards-grid" role="radiogroup" aria-label="Selecciona una cuenta">
-                  {accounts.map((acc) => {
+                  {accounts.filter(acc => !initialAccountId || acc.id === initialAccountId).map((acc) => {
                     const selected = accountId === acc.id;
                     return (
                       <button
@@ -984,7 +1010,7 @@ export function QuickMovementModal({
                       </button>
                     );
                   })}
-                  <button
+                  {!initialAccountId && <button
                     type="button"
                     className="fin-account-card-btn is-add"
                     onClick={() => setShowNewAccount(true)}
@@ -994,7 +1020,7 @@ export function QuickMovementModal({
                     </span>
                     <strong>Nueva cuenta</strong>
                     <small>Agregar ahora</small>
-                  </button>
+                  </button>}
                 </div>
 
                 <details className="fin-modal-extra">
