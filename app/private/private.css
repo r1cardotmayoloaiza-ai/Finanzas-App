@@ -185,6 +185,33 @@
 .fin-no-accounts-actions .fin-primary{flex:1;min-width:165px}
 
 .fin-confirm-title{font-size:12px;font-weight:800;color:var(--fin-blue);letter-spacing:.02em}
+.fin-step-body{display:grid;gap:14px}
+.fin-amount-hero{display:grid;gap:8px}
+.fin-amount-input-wrap{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--fin-line);background:var(--fin-bg);transition:border-color .18s,box-shadow .18s}
+.fin-amount-input-wrap:focus-within{border-color:#1d6eff;box-shadow:0 0 0 3px rgba(29,110,255,.16)}
+.fin-amount-input-wrap b{font-size:24px;font-weight:800;color:var(--fin-muted)}
+.fin-amount-input-wrap input{border:0!important;background:transparent!important;padding:0!important;min-height:42px!important;font-size:28px!important;font-weight:800;letter-spacing:-.03em;outline:none;width:100%}
+.fin-step-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;background:var(--fin-bg);border:1px solid var(--fin-line)}
+.fin-step-summary>div{min-width:0;display:grid;gap:2px}
+.fin-step-summary span{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.fin-step-summary span.is-in{color:#10b981}
+.fin-step-summary span.is-out{color:#3b82f6}
+.fin-step-summary strong{font-size:20px;letter-spacing:-.03em;color:var(--fin-ink)}
+.fin-step-summary small{font-size:12px;color:var(--fin-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fin-step-back{border:1px solid var(--fin-line);background:var(--fin-surface);color:var(--fin-ink);border-radius:10px;padding:7px 12px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:5px;min-height:36px;flex:none}
+.fin-account-cards-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fin-account-card-btn{position:relative;border:1.5px solid var(--fin-line);background:var(--fin-bg);border-radius:16px;padding:14px;display:grid;gap:4px;text-align:left;color:var(--fin-ink);transition:transform .16s ease,border-color .18s ease,box-shadow .18s ease,background-color .18s ease}
+.fin-account-card-btn:hover{border-color:var(--fin-blue);transform:translateY(-1px)}
+.fin-account-card-btn:active{transform:scale(.97)}
+.fin-account-card-btn.is-selected{border-color:#2ee59d;background:linear-gradient(145deg,rgba(29,110,255,.14),rgba(46,229,157,.12));box-shadow:0 8px 22px rgba(46,229,157,.16)}
+.fin-account-card-btn.is-add{border-style:dashed;place-content:center;justify-items:center;text-align:center;color:var(--fin-muted)}
+.fin-account-card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.fin-account-card-icon{width:34px;height:34px;border-radius:10px;background:var(--fin-soft);color:var(--fin-blue);display:grid;place-items:center}
+.fin-account-card-btn.is-selected .fin-account-card-icon{background:linear-gradient(135deg,#1d6eff,#0ec9a4);color:#fff}
+.fin-account-card-check{width:22px;height:22px;border-radius:50%;background:#10b981;color:#fff;display:grid;place-items:center}
+.fin-account-card-btn strong{font-size:14px;line-height:1.2;overflow-wrap:anywhere}
+.fin-account-card-btn small{font-size:11px;color:var(--fin-muted)}
+.fin-account-card-btn b{margin-top:4px;font-size:13px;color:var(--fin-ink)}
 .fin-modal-form{display:grid;gap:12px}
 .fin-modal-form textarea{min-height:68px;width:100%;border:1px solid var(--fin-line);border-radius:8px;padding:10px 12px;background:var(--fin-surface);color:var(--fin-ink);font:inherit}
 .fin-modal-extra summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--fin-blue);padding:4px 0}
