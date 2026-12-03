@@ -26,11 +26,11 @@ export function DemoNavigation({active,onNavigate,privateMode=false}:{active:str
 }
 export function SectionNavigation({active,onNavigate,priorities=[],profile,privateMode=false}:{active:string;onNavigate:(name:string)=>void;priorities?:string[];profile?:string;privateMode?:boolean}) {
   const section=sectionFor(active); if(!section || section.items.length<2)return null;
-  const hidden=section.title==="Mi dinero"?["Mi dinero","Ingresos","Gastos","Transferencias"]:section.title==="Organización financiera"?["Organización financiera"]:(privateMode&&section.title==="Mi crecimiento")?["Mi crecimiento","Metas de ventas","Mi futuro financiero"]:[];
+  const hidden=section.title==="Mi dinero"?["Mi dinero","Ingresos","Gastos","Transferencias"]:section.title==="Organización financiera"?["Organización financiera","Recordatorios"]:(privateMode&&section.title==="Mi crecimiento")?["Mi crecimiento","Metas de ventas","Mi futuro financiero"]:[];
   const items=section.items.filter(item=>!hidden.includes(item));
-  const pension=profile==='Pensionado'&&section.title==='Organización financiera';
+  const pension=profile==='Pensionado'&&section.title==='Organización financiera'&&!privateMode;
   const secondary=['Cuentas por cobrar','Cuentas por pagar'];
-  const ordered=section.title==="Mi dinero"?["Movimientos","Cuentas","Clientes y proveedores"]:(privateMode&&section.title==="Mi crecimiento")?["Ahorros","Mi patrimonio"]:[items[0],...prioritize(items.slice(1),pension?['Presupuestos','Recordatorios','Deudas',...priorities]:priorities,item=>item)];
+  const ordered=section.title==="Mi dinero"?["Movimientos","Cuentas","Clientes y proveedores"]:section.title==="Organización financiera"?["Presupuestos","Cuentas por cobrar","Cuentas por pagar"]:(privateMode&&section.title==="Mi crecimiento")?["Ahorros","Mi patrimonio"]:[items[0],...prioritize(items.slice(1),pension?['Presupuestos','Recordatorios','Deudas',...priorities]:priorities,item=>item)];
   const tab=(item:string)=><button type="button" key={item} aria-current={active===item || (item==="Movimientos"&&hidden.includes(active)) || (privateMode&&item==="Ahorros"&&active==="Mi crecimiento")?"page":undefined} onClick={()=>onNavigate(item)}>{displayName(item)}</button>;
   return <nav className="f23-tabs" aria-label={`Secciones de ${section.title}`}>{ordered.filter(item=>!pension||!secondary.includes(item)||item===active).map(tab)}{pension&&<details className="profile-more"><summary>Más opciones</summary><div>{ordered.filter(item=>secondary.includes(item)&&item!==active).map(tab)}</div></details>}</nav>;
 }
