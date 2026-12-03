@@ -280,14 +280,20 @@ export async function POST(request: NextRequest) {
   const openAiKey = process.env.OPENAI_API_KEY?.trim();
 
   try {
+    let providerError: unknown;
     if (geminiKey && (body.base64 || body.transcript)) {
-      const parsed = await parseWithGemini(geminiKey, body, defaultKind, categories);
-      return NextResponse.json({ ok: true, parsed });
+      try {
+        const parsed = await parseWithGemini(geminiKey, body, defaultKind, categories);
+        return NextResponse.json({ ok: true, parsed });
+      } catch (error) { providerError = error; }
     }
     if (openAiKey && (body.base64 || body.transcript)) {
-      const parsed = await parseWithOpenAI(openAiKey, body, defaultKind, categories);
-      return NextResponse.json({ ok: true, parsed });
+      try {
+        const parsed = await parseWithOpenAI(openAiKey, body, defaultKind, categories);
+        return NextResponse.json({ ok: true, parsed });
+      } catch (error) { providerError = error; }
     }
+    if (providerError) throw providerError;
   } catch (err) {
     if (body.transcript?.trim()) {
       const fallback = parseSpanishMovementText(
