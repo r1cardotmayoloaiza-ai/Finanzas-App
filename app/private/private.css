@@ -458,3 +458,12 @@
 .fin-quick-back{margin-top:14px;padding:8px 0;border:0;background:transparent;color:var(--fin-blue);font-weight:700}
 .fin-ai-consent-summary{margin:0;color:var(--fin-muted);font-size:12px}
 .fin-ai-consent-summary button{padding:0;border:0;background:transparent;color:var(--fin-blue);text-decoration:underline}
+
+.fin-savings{margin-bottom:18px;background:radial-gradient(circle at 100% 0%,#13b89424,transparent 48%),var(--fin-surface)}
+.fin-savings .fin-debt-list-heading>svg{color:#1fba96}.fin-savings-add{width:100%;margin:18px 0}
+.fin-savings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:18px}
+.fin-savings-card{display:grid;gap:8px;min-width:0;padding:18px;border:1px solid var(--fin-line);border-radius:17px;background:linear-gradient(145deg,#108d8220,transparent 65%),var(--fin-bg);color:var(--fin-ink);text-align:left}
+.fin-savings-card-top{display:flex;justify-content:space-between;align-items:center;color:var(--fin-blue)}.fin-savings-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#11b99225;color:#19ac89}
+.fin-savings-card strong{font-size:16px;overflow-wrap:anywhere}.fin-savings-card small{color:var(--fin-muted)}.fin-savings-card b{font-size:23px;overflow-wrap:anywhere}.fin-savings-link{margin-top:7px;color:var(--fin-blue);font-size:12px;font-weight:700}
+.fin-savings-card:focus-visible{outline:3px solid var(--fin-blue);outline-offset:2px}
+.fin-savings-actions{display:flex;gap:8px;margin-top:18px}.fin-savings-actions button{flex:1;min-height:42px;border:1px solid var(--fin-line);border-radius:10px;background:var(--fin-bg);color:var(--fin-ink);font-weight:700}.fin-savings-actions button[aria-pressed=true]{border-color:#13ad8e;background:#12a88925;color:#18b992}
