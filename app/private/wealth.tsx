@@ -3,6 +3,7 @@ import {createBrowserClient} from '@supabase/ssr';
 import {ArrowDownLeft,ArrowUpRight,CreditCard,Landmark,PiggyBank,RefreshCw,Scale,ShieldCheck,Wallet} from 'lucide-react';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {summarizeWealth} from '../../lib/wealth.mjs';
+import {MaterialAssets} from './material-assets';
 
 type Account={id:string;name?:string;kind:string;archived?:boolean};
 type Entry={account_id:string;amount_cop:number|string};
@@ -17,6 +18,7 @@ const kindLabel:Record<string,string>={cash:'Efectivo',bank:'Cuenta bancaria',wa
 
 export function PrivateWealth({url,publicKey,onNavigate}:{url:string;publicKey:string;onNavigate?:(view:string)=>void}){
  const db=useMemo(()=>createBrowserClient(url,publicKey).schema('finanza_core'),[url,publicKey]),request=useRef(0);
+ const [materialTotal,setMaterialTotal]=useState<bigint|null>(null);
  const [summary,setSummary]=useState<Summary|null>(null),[independentSavings,setIndependentSavings]=useState<bigint>(BigInt(0)),[accountItems,setAccountItems]=useState<AccountItem[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
 
  const load=useCallback(async()=>{
@@ -97,7 +99,7 @@ export function PrivateWealth({url,publicKey,onNavigate}:{url:string;publicKey:s
  const cardsPositive=summary&&summary.cards>zero?summary.cards:zero;
  const cardsDebt=summary&&summary.cards<zero?-summary.cards:zero;
 
- const totalAssets=summary?liquidPositive+cardsPositive+summary.receivable+independentSavings:zero;
+ const totalAssets=summary?liquidPositive+cardsPositive+summary.receivable+independentSavings+(materialTotal??zero):zero;
  const totalLiabilities=summary?cardsDebt+summary.payable+liquidOverdraft:zero;
  const netWorth=totalAssets-totalLiabilities;
 
@@ -128,7 +130,7 @@ export function PrivateWealth({url,publicKey,onNavigate}:{url:string;publicKey:s
      <p className="fin-wealth-loading" role="status">Calculando tus activos, ahorros y pasivos…</p>
     ):error?(
      <p className="fin-alert" role="alert">{error}</p>
-    ):summary&&(
+    ):summary&&materialTotal===null?(<p className="fin-wealth-loading">Carga tus bienes para calcular el patrimonio completo.</p>):summary&&(
      <>
       <div className="fin-wealth-total-row">
        <div>
@@ -158,6 +160,10 @@ export function PrivateWealth({url,publicKey,onNavigate}:{url:string;publicKey:s
 
       <div className="fin-wealth-mini-grid">
        <div>
+        <span>Bienes materiales</span>
+        <strong className="fin-money">{format.format(materialTotal??zero)}</strong>
+       </div>
+       <div>
         <span>Cuentas líquidas</span>
         <strong className="fin-money">{format.format(summary.liquid)}</strong>
        </div>
@@ -174,142 +180,10 @@ export function PrivateWealth({url,publicKey,onNavigate}:{url:string;publicKey:s
     )}
    </section>
 
-   {!loading&&!error&&summary&&(
-    <div className="fin-wealth-columns">
-     <section className="fin-panel fin-wealth-col is-assets">
-      <div className="fin-wealth-col-head">
-       <div className="fin-wealth-col-icon is-assets"><ArrowUpRight size={20}/></div>
-       <div>
-        <span className="fin-eyebrow">LO QUE TIENES</span>
-        <h3>Activos registrados</h3>
-       </div>
-       <strong className="fin-money fin-wealth-col-sum">{format.format(totalAssets)}</strong>
-      </div>
-
-      <ul className="fin-wealth-list">
-       <li>
-        <span className="fin-wealth-row-icon"><Wallet size={17}/></span>
-        <div>
-         <strong>Cuentas líquidas</strong>
-         <small>{liquidAccounts.length} {liquidAccounts.length===1?'cuenta activa':'cuentas activas'} (sin tarjetas)</small>
-        </div>
-        <b className="fin-money">{format.format(liquidPositive+cardsPositive)}</b>
-       </li>
-
-       <li>
-        <span className="fin-wealth-row-icon"><PiggyBank size={17}/></span>
-        <div>
-         <strong>Ahorros independientes</strong>
-         <small>Dinero nuevo separado de cuentas</small>
-        </div>
-        <b className="fin-money">{format.format(independentSavings)}</b>
-       </li>
-
-       <li>
-        <span className="fin-wealth-row-icon"><Scale size={17}/></span>
-        <div>
-         <strong>Cuentas por cobrar</strong>
-         <small>Dinero que te deben clientes o terceros</small>
-        </div>
-        <b className="fin-money">{format.format(summary.receivable)}</b>
-       </li>
-      </ul>
-
-      {liquidAccounts.length>0&&(
-       <details className="fin-wealth-details">
-        <summary>Ver detalle por cuenta ({liquidAccounts.length})</summary>
-        <ul>
-         {liquidAccounts.map(acc=>(
-          <li key={acc.id}>
-           <span>
-            <b>{acc.name}</b>
-            <small>{kindLabel[acc.kind]||acc.kind}</small>
-           </span>
-           <strong className="fin-money">{format.format(acc.balance)}</strong>
-          </li>
-         ))}
-        </ul>
-       </details>
-      )}
-
-      {onNavigate&&(
-       <div className="fin-wealth-links">
-        <button type="button" onClick={()=>onNavigate('Cuentas')}>Ver cuentas <ArrowUpRight size={14}/></button>
-        <button type="button" onClick={()=>onNavigate('Bolsillos de ahorro')}>Ver ahorros <ArrowUpRight size={14}/></button>
-       </div>
-      )}
-     </section>
-
-     <section className="fin-panel fin-wealth-col is-liabilities">
-      <div className="fin-wealth-col-head">
-       <div className="fin-wealth-col-icon is-liabilities"><ArrowDownLeft size={20}/></div>
-       <div>
-        <span className="fin-eyebrow">LO QUE DEBES</span>
-        <h3>Pasivos y obligaciones</h3>
-       </div>
-       <strong className="fin-money fin-wealth-col-sum">{format.format(totalLiabilities)}</strong>
-      </div>
-
-      <ul className="fin-wealth-list">
-       <li>
-        <span className="fin-wealth-row-icon is-warn"><CreditCard size={17}/></span>
-        <div>
-         <strong>Tarjetas de crédito</strong>
-         <small>{cardAccounts.length} {cardAccounts.length===1?'tarjeta registrada':'tarjetas registradas'}</small>
-        </div>
-        <b className="fin-money">{format.format(cardsDebt)}</b>
-       </li>
-
-       <li>
-        <span className="fin-wealth-row-icon is-warn"><Landmark size={17}/></span>
-        <div>
-         <strong>Deudas y cuentas por pagar</strong>
-         <small>Saldo pendiente de obligaciones</small>
-        </div>
-        <b className="fin-money">{format.format(summary.payable)}</b>
-       </li>
-
-       {liquidOverdraft>zero&&(
-        <li>
-         <span className="fin-wealth-row-icon is-warn"><Wallet size={17}/></span>
-         <div>
-          <strong>Sobregiro en cuentas</strong>
-          <small>Saldo negativo en cuentas líquidas</small>
-         </div>
-         <b className="fin-money">{format.format(liquidOverdraft)}</b>
-        </li>
-       )}
-      </ul>
-
-      {cardAccounts.length>0&&(
-       <details className="fin-wealth-details">
-        <summary>Ver detalle por tarjeta ({cardAccounts.length})</summary>
-        <ul>
-         {cardAccounts.map(acc=>(
-          <li key={acc.id}>
-           <span>
-            <b>{acc.name}</b>
-            <small>{acc.balance<zero?'Saldo por pagar':'Sin deuda pendiente'}</small>
-           </span>
-           <strong className="fin-money">{format.format(acc.balance)}</strong>
-          </li>
-         ))}
-        </ul>
-       </details>
-      )}
-
-      {onNavigate&&(
-       <div className="fin-wealth-links">
-        <button type="button" onClick={()=>onNavigate('Deudas')}>Ver deudas <ArrowUpRight size={14}/></button>
-        <button type="button" onClick={()=>onNavigate('Cuentas por cobrar')}>Por cobrar <ArrowUpRight size={14}/></button>
-       </div>
-      )}
-     </section>
-    </div>
-   )}
+   <MaterialAssets url={url} publicKey={publicKey} onTotal={setMaterialTotal}/>
 
    <p className="fin-wealth-footnote">
-    Esta suma consolida las cuentas, ahorros independientes y obligaciones registradas en FINANZA. No incluye bienes físicos, inversiones externas ni deudas que no hayas registrado todavía.
+    El patrimonio neto suma los bienes registrados, cuentas, ahorros y dinero por cobrar, y resta las deudas. Los bienes usan el último valor que ingresaste; aún no se actualizan automáticamente.
    </p>
   </div>
  );

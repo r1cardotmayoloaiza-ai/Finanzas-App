@@ -1,5 +1,7 @@
 # Reglas financieras
 
+Los bienes materiales se registran por espacio con un valor manual en pesos enteros. Su suma se agrega a los activos y al patrimonio neto; no genera ingresos, gastos ni movimientos de cuentas. Su valor y fecha son los últimos ingresados por la persona, no una cotización de mercado automática. La búsqueda web es un enlace de consulta, no una integración ni una actualización diaria. La valoración automática de vehículos u otros bienes requiere una fuente verificable, sus condiciones de acceso y un proceso programado. El archivo del bien deja de incluirlo en el total sin borrar sus datos.
+
 Una transferencia entre cuentas propias no es ingreso ni gasto. Préstamos y recuperación de capital no son ingresos generados; pagar capital reduce deuda y los intereses son gasto. Las reservas de bolsillos no son gastos por sí mismas. Cuentas por cobrar y cupos de tarjeta no son dinero líquido; pagar tarjeta no debe duplicar compras. Los saldos deben ser reconciliables con operaciones atómicas, idempotentes y reversibles.
 
 Actualmente solo se suman ingresos y gastos enteros para estadísticas y se excluyen tarjetas del saldo líquido mostrado. Existe una función de transferencia probada aisladamente, sin interfaz ni persistencia transaccional. El saldo almacenado todavía es mutable y no puede reconciliarse; no reclasificar históricos automáticamente. Antes de producción definir unidades mínimas por moneda y límites seguros, validación en servidor y migración conservadora.
