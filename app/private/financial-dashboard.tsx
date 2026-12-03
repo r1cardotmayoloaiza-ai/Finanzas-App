@@ -7,15 +7,12 @@ import { Area, AreaChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAx
 import { appConfig } from "../../lib/config";
 import {experienceFor} from '../../lib/profile-experience';
 import {useExperience} from './experience-context';
-import {ExpectedIncomes} from './expected-incomes';
 
 type Account = { id: string; name: string; kind: string };
 type Entry = { operation_id: string; account_id: string; amount_cop: number };
 type Obligation = {id:string;kind:'payable'|'receivable';description:string};
 type ObligationEntry = {obligation_id:string;principal_cop:number};
 type Operation = { id: string; kind: string; description: string; occurred_on: string; reverses_id: string | null };
-type Category = {id:string;name:string;kind:string};
-type Contact = {id:string;name:string};
 type ChartRange = "7d" | "30d" | "all";
 const format = new Intl.NumberFormat(appConfig.locale, {style:"currency",currency:appConfig.currency,maximumFractionDigits:0});
 const accountTypes:Record<string,string>={cash:'Efectivo',bank:'Cuenta bancaria',wallet:'Billetera digital',credit_card:'Tarjeta de crédito'};
@@ -42,19 +39,14 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
   const supabase=useMemo(()=>createBrowserClient(url,publicKey),[url,publicKey]);
   const [workspace,setWorkspace]=useState<string>(""); const [accounts,setAccounts]=useState<Account[]>([]); const [entries,setEntries]=useState<Entry[]>([]); const [operations,setOperations]=useState<Operation[]>([]);
   const [obligations,setObligations]=useState<Obligation[]|null>(null); const [obligationEntries,setObligationEntries]=useState<ObligationEntry[]>([]);
-  const [categories,setCategories]=useState<Category[]>([]);const [contacts,setContacts]=useState<Contact[]>([]);const [detailsAvailable,setDetailsAvailable]=useState(false);
   const [message,setMessage]=useState(""); const [loading,setLoading]=useState(true); const [loadError,setLoadError]=useState(false); const [busy,setBusy]=useState(false);
   const [chartRange, setChartRange] = useState<ChartRange>("30d");
-  const pendingMovement=useRef<{signature:string;key:string}|null>(null);
-  const movementLock=useRef(false);
   const loadVersion=useRef(0);
   const load=useCallback(async()=>{const version=++loadVersion.current;setLoading(true);setLoadError(false);setMessage("");const db=supabase.schema('finanza_core');
     setObligations(null);const spaces=await db.from('workspaces').select('id').order('created_at').limit(1);
     if(version!==loadVersion.current)return;
     if(spaces.error){setMessage('No fue posible cargar tu espacio. Inténtalo nuevamente.');setLoadError(true);setLoading(false);return;}
     const id=spaces.data?.[0]?.id as string|undefined; if(!id){setWorkspace('');setLoading(false);return;} setWorkspace(id);
-    const [cat,con,detail]=await Promise.all([db.from('categories').select('id,name,kind').eq('workspace_id',id).order('name').limit(1000),db.from('contacts').select('id,name').eq('workspace_id',id).eq('archived',false).order('name').limit(1000),db.from('operation_details').select('operation_id').limit(0)]);
-    if(version!==loadVersion.current)return;setCategories((cat.data||[]) as Category[]);setContacts((con.data||[]) as Contact[]);setDetailsAvailable(!cat.error&&!con.error&&!detail.error);
     const ac:Account[]=[];let accountsError=false;
     for(let offset=0;;offset+=500){const page=await db.from('accounts').select('id,name,kind').eq('workspace_id',id).eq('archived',false).order('id').range(offset,offset+499);if(version!==loadVersion.current)return;if(page.error){accountsError=true;break}ac.push(...(page.data as Account[]));if(page.data.length<500)break}
     const op=await db.from('operations').select('id,kind,description,occurred_on,reverses_id').eq('workspace_id',id).order('occurred_on',{ascending:false}).order('created_at',{ascending:false}).limit(200);
@@ -72,20 +64,6 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
   useEffect(()=>{void load();const handler=()=>void load();window.addEventListener('finanza:refresh',handler);return()=>{++loadVersion.current;window.removeEventListener('finanza:refresh',handler)}},[load]);
   async function createWorkspace(){setBusy(true);const r=await supabase.schema('finanza_core').rpc('create_workspace',{p_name:'Mis finanzas'});if(r.error)setMessage('No fue posible crear el espacio.');else{await load();window.dispatchEvent(new Event('finanza:refresh'));}setBusy(false);}
   async function createAccount(form:FormData){const name=String(form.get('name')||'').trim();const kind=String(form.get('account_kind')||'');if(!name||!['cash','bank','wallet','credit_card'].includes(kind))return;setBusy(true);const r=await supabase.schema('finanza_core').rpc('create_account',{p_workspace:workspace,p_name:name,p_kind:kind});if(r.error)setMessage('No fue posible crear la cuenta.');else{await load();window.dispatchEvent(new Event('finanza:refresh'));}setBusy(false);}
-  async function addMovement(form:FormData){
-    if(movementLock.current)return;
-    const amount=Number(form.get('amount'));const description=String(form.get('description')||'').trim();const account=String(form.get('account')||'');const kind=String(form.get('kind')||'');const date=String(form.get('date')||'');
-    if(!Number.isSafeInteger(amount)||amount<=0||!description||!account||!date||!['income','expense'].includes(kind)){setMessage('Completa los datos con un valor entero positivo.');return;}
-    movementLock.current=true;setBusy(true);
-    try{const category=String(form.get('category')||'')||null;const contact=String(form.get('contact')||'')||null;const notes=String(form.get('notes')||'').trim()||null;const source=String(form.get('source')||'').trim()||null;const receipt=String(form.get('receipt')||'').trim()||null;
-      if((category||contact||notes||source||receipt)&&!detailsAvailable){setMessage('No se pueden guardar los detalles en este entorno.');return;}
-      if(source&&kind!=='income'){setMessage('La fuente solo se utiliza para ingresos.');return;}if(category&&categories.find(c=>c.id===category)?.kind!==kind){setMessage('Selecciona una categoría del mismo tipo que el movimiento.');return;}
-      const signature=JSON.stringify([workspace,kind,account,amount,date,description,category,contact,notes,source,receipt]);if(pendingMovement.current?.signature!==signature)pendingMovement.current={signature,key:crypto.randomUUID()};
-      const base={p_workspace:workspace,p_key:pendingMovement.current.key,p_kind:kind,p_account:account,p_amount:amount,p_date:date,p_description:description};
-      const r=detailsAvailable?await supabase.schema('finanza_core').rpc('post_detailed_movement',{...base,p_category:category,p_contact:contact,p_source:source,p_notes:notes,p_receipt:receipt}):await supabase.schema('finanza_core').rpc('post_operation',base);
-      if(r.error)setMessage('No se pudo registrar el movimiento. Comprueba tus datos y reintenta.');else{pendingMovement.current=null;await load();window.dispatchEvent(new Event('finanza:refresh'));}
-    }catch{setMessage('No se pudo confirmar el resultado. Reintenta con los mismos datos para evitar duplicados.');}finally{movementLock.current=false;setBusy(false);}
-  }
 
   const liquidAccounts = useMemo(() => accounts.filter((a) => a.kind !== "credit_card"), [accounts]);
   const accountBalances = useMemo(() => {
@@ -170,6 +148,11 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
         </div>
         <strong className="fin-money">{format.format(liquid)}</strong>
         <p>{experience.title}. Suma de cuentas líquidas, incluidas las reservas; no incluye tarjetas ni compromisos.</p>
+        <div className="fin-flow-visual" role="img" aria-label={`Comparación del período: ingresos ${format.format(analytics.periodIncome)} y gastos ${format.format(analytics.periodExpenses)}`}>
+          <div className="fin-flow-visual-head"><span>Así se movió tu dinero</span><span>{chartRange === "7d" ? "Últimos 7 días" : chartRange === "30d" ? "Últimos 30 días" : "Movimientos cargados"}</span></div>
+          <div className="fin-flow-track" aria-hidden="true">{analytics.periodIncome + analytics.periodExpenses > 0 ? <><span className="fin-flow-income" style={{width: `${analytics.periodIncome / (analytics.periodIncome + analytics.periodExpenses) * 100}%`}}/><span className="fin-flow-expense" style={{width: `${analytics.periodExpenses / (analytics.periodIncome + analytics.periodExpenses) * 100}%`}}/></> : <span className="fin-flow-empty"/>}</div>
+          <div className="fin-flow-legend"><span><i className="fin-flow-dot-income"/>Ingresos</span><span><i className="fin-flow-dot-expense"/>Gastos</span></div>
+        </div>
         <div className="fin-hero-stats">
           <div>
             <span>Ingresos ({chartRange === "7d" ? "7d" : chartRange === "30d" ? "30d" : "todo"})</span>
@@ -187,11 +170,11 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
         <a href="#cuentas">Ver mis cuentas <span aria-hidden="true">↗</span></a>
       </section>
 
-      <section className="fin-quick" id="registrar"><span className="fin-eyebrow">REGISTRO RÁPIDO</span><h2>¿Qué pasó hoy?</h2><p>Registra un ingreso o gasto en unos pasos.</p><form action={addMovement} className="fin-form"><div className="fin-two"><label>Tipo<select name="kind"><option value="expense">Gasto</option><option value="income">Ingreso</option></select></label><label>Valor en pesos<input name="amount" type="number" inputMode="numeric" min="1" step="1" placeholder="0" required/></label></div><label>Concepto<input name="description" required maxLength={500} placeholder={`Ej. ${experience.categories[0]}`}/></label><label>Fecha<input name="date" type="date" required defaultValue={bogotaToday()} max={bogotaToday()}/></label><label>Cuenta<select name="account" required defaultValue=""><option value="" disabled>Selecciona una cuenta</option>{liquidAccounts.map(a=><option value={a.id} key={a.id}>{a.name}</option>)}</select></label>{detailsAvailable?<details><summary>Agregar categoría, contacto o detalles</summary><div className="fin-form"><label>Categoría<select name="category" defaultValue=""><option value="">Sin categoría</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name} · {c.kind==='income'?'Ingreso':'Gasto'}</option>)}</select></label><label>Contacto<select name="contact" defaultValue=""><option value="">Sin contacto</option>{contacts.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Fuente (solo ingresos)<input name="source" maxLength={120}/></label><label>Observaciones<textarea name="notes" maxLength={1000}/></label><label>Referencia del comprobante<input name="receipt" maxLength={200}/></label></div></details>:<small>La asociación de categorías y contactos aún no está disponible en este entorno.</small>}<button className="fin-primary" disabled={busy||liquidAccounts.length===0}>{busy?"Guardando…":"Guardar movimiento"} <ArrowUpRight size={17}/></button>{liquidAccounts.length===0&&<small>Crea una cuenta para registrar movimientos.</small>}</form></section>
+
     </div>
 
     <div className="fin-charts-grid">
-      <section className="fin-panel fin-chart-card" aria-label="Flujo financiero dinámico">
+      <section className="fin-panel fin-chart-card fin-flow-card" aria-label="Flujo financiero dinámico">
         <div className="fin-chart-head">
           <div>
             <span className="fin-eyebrow">DINÁMICA DE TU DINERO</span>
@@ -210,6 +193,7 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
             ))}
           </div>
         </div>
+        <p className="fin-chart-scope">Ingresos y gastos de los últimos 200 movimientos cargados.</p>
         {analytics.flowSeries.length > 0 ? (
           <div className="fin-chart-box">
             <ResponsiveContainer width="100%" height={210}>
@@ -236,8 +220,8 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
                     fontSize: "12px",
                   }}
                 />
-                <Area type="monotone" dataKey="ingresos" stroke="#2576ff" strokeWidth={2.6} fill="url(#finIncomeGrad)" />
-                <Area type="monotone" dataKey="gastos" stroke="#18d49e" strokeWidth={2.6} fill="url(#finExpenseGrad)" />
+                <Area type="monotone" dataKey="ingresos" stroke="#2576ff" strokeWidth={2.6} dot={analytics.flowSeries.length === 1} fill="url(#finIncomeGrad)" />
+                <Area type="monotone" dataKey="gastos" stroke="#18d49e" strokeWidth={2.6} dot={analytics.flowSeries.length === 1} fill="url(#finExpenseGrad)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -308,9 +292,8 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
       </section>
     </div>
 
-    <ExpectedIncomes url={url} publicKey={publicKey} workspace={workspace} accounts={accounts}/>
-    <section className="fin-panel fin-obligations"><span className="fin-eyebrow">SALDOS DEL LIBRO</span><h2>Mis obligaciones</h2>{obligations===null?<p role="status">No fue posible cargar los saldos de obligaciones.</p>:<div className="fin-context-grid">{(['receivable','payable'] as const).map(kind=><div key={kind}><h3>{kind==='receivable'?'Cuentas por cobrar':'Cuentas por pagar'}</h3><strong className="fin-money">{format.format(kind==='receivable'?totalReceivable:totalPayable)}</strong><p>{obligationTotals.filter(o=>o.kind===kind&&o.balance>0).length} registros con saldo</p></div>)}</div>}<small>La fecha de pago y las reservas aún no están disponibles; estos saldos no se descuentan automáticamente del disponible.</small></section>
-    <div className="fin-columns"><section className="fin-panel" id="movimientos"><div className="fin-section-head"><div><span className="fin-eyebrow">TU ACTIVIDAD</span><h2>Últimos movimientos</h2></div><ArrowLeftRightIcon/></div>{recentOps.length===0?<div className="fin-empty"><p>Aún no hay movimientos. Los que registres aparecerán aquí.</p></div>:<ul className="fin-list">{recentOps.map(o=><li key={o.id}><span className="fin-list-icon">{o.kind==="income"?<ArrowDownLeft size={18}/>:<ArrowUpRight size={18}/>}</span><span><strong>{o.description}</strong><small>{names[o.kind]||o.kind}</small></span><time>{o.occurred_on}</time></li>)}</ul>}</section><section className="fin-panel" id="cuentas"><div className="fin-section-head"><div><span className="fin-eyebrow">TU DINERO</span><h2>Mis cuentas</h2></div><Wallet size={20}/></div>{accounts.length===0?<p className="fin-muted">Aún no tienes cuentas. Crea una para empezar.</p>:<ul className="fin-account-list">{accounts.map(a=><li key={a.id}><span className="fin-account-icon"><Wallet size={17}/></span><span><strong>{a.name}</strong><small>{accountTypes[a.kind]||"Cuenta"}</small></span><b className="fin-money">{format.format(accountBalance(a.id))}</b></li>)}</ul>}<form action={createAccount} className="fin-create-account"><label htmlFor="new-account">Nueva cuenta</label><label>Tipo de cuenta<select name="account_kind" defaultValue="cash"><option value="cash">Efectivo</option><option value="bank">Cuenta bancaria</option><option value="wallet">Billetera digital</option><option value="credit_card">Tarjeta de crédito</option></select></label><div><input id="new-account" name="name" required maxLength={120} placeholder="Nombre de la cuenta"/><button aria-label="Crear cuenta" disabled={busy}><Plus size={19}/></button></div></form></section></div></>}</div>;
+    <section className="fin-panel fin-obligations"><div className="fin-obligations-heading"><div><span className="fin-eyebrow">SALDOS DEL LIBRO</span><h2>Mis obligaciones</h2></div><span className="fin-obligations-icon"><ArrowDownLeft size={19}/><ArrowUpRight size={19}/></span></div>{obligations===null?<p role="status">No fue posible cargar los saldos de obligaciones.</p>:<div className="fin-obligation-rows">{(['receivable','payable'] as const).map(kind=>{const amount=kind==='receivable'?totalReceivable:totalPayable;const count=obligationTotals.filter(o=>o.kind===kind&&o.balance>0).length;const total=Math.max(0,totalReceivable)+Math.max(0,totalPayable);return <div className={`fin-obligation-row is-${kind}`} key={kind}><span className="fin-obligation-symbol">{kind==='receivable'?<ArrowDownLeft size={19}/>:<ArrowUpRight size={19}/>}</span><span className="fin-obligation-copy"><strong>{kind==='receivable'?'Por cobrar':'Por pagar'}</strong><small>{count} {count===1?'registro':'registros'} con saldo</small><span className="fin-obligation-track" aria-hidden="true"><i style={{width:total?`${Math.max(0,amount)/total*100}%`:'0%'}}/></span></span><b className="fin-money">{format.format(amount)}</b></div>})}</div>}<small>Estos saldos no se descuentan automáticamente del saldo líquido.</small></section>
+    <div className="fin-columns"><section className="fin-panel fin-recent-banner" id="movimientos"><div className="fin-section-head"><div><span className="fin-eyebrow">TU ACTIVIDAD</span><h2>Últimos movimientos</h2></div><ArrowLeftRightIcon/></div>{recentOps.length===0?<div className="fin-empty"><p>Aún no hay movimientos. Los que registres aparecerán aquí.</p></div>:<ul className="fin-list">{recentOps.map(o=><li key={o.id}><span className="fin-list-icon">{o.kind==="income"?<ArrowDownLeft size={18}/>:<ArrowUpRight size={18}/>}</span><span><strong>{o.description}</strong><small>{names[o.kind]||o.kind}</small></span><time>{o.occurred_on}</time></li>)}</ul>}</section><section className="fin-panel fin-accounts-banner" id="cuentas"><div className="fin-section-head"><div><span className="fin-eyebrow">TU DINERO</span><h2>Mis cuentas</h2></div><Wallet size={20}/></div>{accounts.length===0?<p className="fin-muted">Aún no tienes cuentas. Crea una para empezar.</p>:<ul className="fin-account-list">{accounts.map(a=><li key={a.id}><span className="fin-account-icon"><Wallet size={17}/></span><span><strong>{a.name}</strong><small>{accountTypes[a.kind]||"Cuenta"}</small></span><b className="fin-money">{format.format(accountBalance(a.id))}</b></li>)}</ul>}<form action={createAccount} className="fin-create-account"><label htmlFor="new-account">Nueva cuenta</label><label>Tipo de cuenta<select name="account_kind" defaultValue="cash"><option value="cash">Efectivo</option><option value="bank">Cuenta bancaria</option><option value="wallet">Billetera digital</option><option value="credit_card">Tarjeta de crédito</option></select></label><div><input id="new-account" name="name" required maxLength={120} placeholder="Nombre de la cuenta"/><button aria-label="Crear cuenta" disabled={busy}><Plus size={19}/></button></div></form></section></div></>}</div>;
 }
 
 function ArrowLeftRightIcon(){return <span className="fin-section-icon"><ArrowUpRight size={18}/></span>}
