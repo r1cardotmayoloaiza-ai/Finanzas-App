@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { appConfig } from "../../lib/config";
 
 type Contact = {id:string;name:string};
-export function ExistingObligation({url,publicKey,workspace,contacts}:{url:string;publicKey:string;workspace:string;contacts:Contact[]}) {
+export function ExistingObligation({url,publicKey,workspace,contacts,fixedKind}:{url:string;publicKey:string;workspace:string;contacts:Contact[];fixedKind?:'receivable'|'payable'}) {
  const client=useMemo(()=>createBrowserClient(url,publicKey),[url,publicKey]);
  const [available,setAvailable]=useState(false); const [notice,setNotice]=useState(''); const [busy,setBusy]=useState(false);
  const lock=useRef(false); const pending=useRef<{signature:string;key:string}|null>(null);
@@ -23,7 +23,7 @@ export function ExistingObligation({url,publicKey,workspace,contacts}:{url:strin
  if(!available)return <p>El registro de obligaciones anteriores aún no está habilitado en este entorno.</p>;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:appConfig.timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  return <section><h2>Registrar una obligación anterior</h2><p>Registra el capital pendiente sin crear un ingreso ni modificar el saldo de tus cuentas. Los pagos anteriores son información declarada.</p>{notice&&<p role="status">{notice}</p>}<form action={save} style={{display:'grid',gap:8,maxWidth:380}}>
- <label>Tipo <select name="kind"><option value="payable">Dinero que debo</option><option value="receivable">Dinero que me deben</option></select></label>
+ {fixedKind?<input type="hidden" name="kind" value={fixedKind}/>:<label>Tipo <select name="kind"><option value="payable">Dinero que debo</option><option value="receivable">Dinero que me deben</option></select></label>}
  <label>Nombre <input name="name" required maxLength={500}/></label>
  <label>Contacto (opcional) <select name="contact"><option value="">Sin contacto</option>{contacts.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
  <label>Capital original en COP <input type="number" name="original" min="1" max="9007199254740991" step="1" required/></label>
