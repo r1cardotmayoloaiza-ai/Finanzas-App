@@ -116,7 +116,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
   </details>
 
   {error&&<p className="fin-alert" role="alert">{error}</p>}
-  {loading?<p className="fin-loading">Cargando movimientos…</p>:rows.length===0?<div className="fin-empty"><p>No hay movimientos para esta búsqueda.</p></div>:<div className="fin-table-wrap">
+  {loading?<p className="fin-loading" role="status">Cargando movimientos…</p>:rows.length===0?<div className="fin-empty"><p>No hay movimientos para esta búsqueda.</p></div>:<div className="fin-table-wrap">
    <table className="fin-table">
     <thead>
      <tr>
