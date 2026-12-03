@@ -11,6 +11,12 @@ type Option={id:string;name:string};
 const labels:Record<string,string>={income:'Ingreso',expense:'Gasto',transfer:'Transferencia',opening:'Saldo inicial',adjustment_in:'Ajuste positivo',adjustment_out:'Ajuste negativo',loan_received:'Préstamo recibido',loan_given:'Dinero prestado',loan_repayment:'Cobro de préstamo',debt_payment:'Abono a deuda',reversal:'Reversión',card_purchase:'Compra con tarjeta',card_payment:'Pago de tarjeta'};
 const money=new Intl.NumberFormat(appConfig.locale,{style:'currency',currency:appConfig.currency,maximumFractionDigits:0});
 const pageSize=20;
+function periodRange(period:'day'|'week'|'month'|'year'){
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const [y,m,d]=today.split('-').map(Number);const now=new Date(Date.UTC(y,m-1,d));let start:Date,end:Date;
+ if(period==='day'){start=now;end=now}else if(period==='week'){const dow=(now.getUTCDay()+6)%7;start=new Date(Date.UTC(y,m-1,d-dow));end=new Date(Date.UTC(y,m-1,d-dow+6))}else if(period==='month'){start=new Date(Date.UTC(y,m-1,1));end=new Date(Date.UTC(y,m,0))}else{start=new Date(Date.UTC(y,0,1));end=new Date(Date.UTC(y,11,31))}
+ return [start.toISOString().slice(0,10),end.toISOString().slice(0,10)] as const;
+}
 function displayDate(value:string){const parts=value.split('-');return parts.length===3?`${parts[2]}/${parts[1]}/${parts[0]}`:value;}
 
 export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
@@ -105,6 +111,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
     <p>Consulta las operaciones guardadas en tu espacio.</p>
    </div>
   </div>
+  <div className="fin-history-periods" role="group" aria-label="Filtrar movimientos por período">{([['day','Hoy'],['week','Semana'],['month','Mes'],['year','Año']] as const).map(([period,label])=>{const [from,to]=periodRange(period);return <button type="button" key={period} aria-pressed={start===from&&end===to} onClick={()=>resetPage(()=>{setStart(from);setEnd(to)})}>{label}</button>})}<button type="button" aria-pressed={!start&&!end} onClick={()=>resetPage(()=>{setStart('');setEnd('')})}>Todos</button></div>
   <details className="fin-history-filters">
   <summary><SlidersHorizontal size={16}/><span>Buscar y filtrar</span>{hasFilters&&<span className="fin-filters-active">Filtros activos</span>}</summary>
   <form className="fin-search-row" onSubmit={e=>{e.preventDefault();resetPage(()=>setSearch(query.trim()))}}>
