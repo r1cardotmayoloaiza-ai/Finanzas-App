@@ -425,3 +425,12 @@
 .fin-dashboard .fin-list .fin-movement-other .fin-list-icon{background:#3776e628;color:var(--fin-blue)}
 .fin-dashboard button:focus-visible{outline:3px solid var(--fin-blue);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.fin-dashboard-debts>div button{transition:none}.fin-dashboard-debts>div button:hover{transform:none}}
+
+.fin-debt-progress{display:grid;gap:9px;padding:16px 0 18px;border-top:1px solid var(--fin-line)}
+.fin-debt-progress-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--fin-muted);font-size:12px;font-weight:650}
+.fin-debt-progress-heading strong{color:var(--fin-ink);font-size:13px;font-variant-numeric:tabular-nums}
+.fin-debt-progress-track{display:block;height:8px;overflow:hidden;border-radius:99px;background:var(--fin-line)}
+.fin-debt-progress-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#2875ee,#19c69b)}
+.fin-debt-progress-caption{color:var(--fin-muted);font-size:11px;line-height:1.4}
+.fin-debt-card .fin-debt-next{align-items:flex-start;padding-top:15px}
+.fin-debt-next>span{display:grid;gap:4px}.fin-debt-next small{color:var(--fin-muted);font-size:11px;font-weight:500}
