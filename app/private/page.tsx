@@ -10,9 +10,24 @@ export const dynamic = "force-dynamic";
 
 export default async function PrivatePage() {
   let authorized = false;
-  try { const supabase = await createSupabaseServer(); const { data, error } = await supabase.auth.getClaims(); authorized = !error && Boolean(data?.claims?.sub); } catch { /* Fail closed if configuration or verification fails. */ }
+  let displayName = '';
+  let avatarUrl = '';
+  try {
+    const supabase = await createSupabaseServer();
+    const { data, error } = await supabase.auth.getClaims();
+    authorized = !error && Boolean(data?.claims?.sub);
+    if (authorized) {
+      const metadata = data?.claims?.user_metadata as Record<string, unknown> | undefined;
+      const rawName = metadata?.given_name || metadata?.full_name || metadata?.name;
+      if (typeof rawName === 'string') displayName = rawName.trim().split(/\s+/)[0].slice(0, 40);
+      const rawAvatar = metadata?.avatar_url || metadata?.picture;
+      if (typeof rawAvatar === 'string') {
+        try { const image = new URL(rawAvatar); if (image.protocol === 'https:' && (image.hostname === 'googleusercontent.com' || image.hostname.endsWith('.googleusercontent.com'))) avatarUrl = image.toString(); } catch { /* Use initials when the provider has no valid photo. */ }
+      }
+    }
+  } catch { /* Fail closed if configuration or verification fails. */ }
   if (!authorized) redirect("/auth?error=acceso");
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return <PrivateShell production={authEnvironment().production} url={url} publicKey={key} logout={logout} dashboard={<FinancialDashboard url={url} publicKey={key}/>} operations={<AdvancedOperations url={url} publicKey={key}/>}/>;
+  return <PrivateShell production={authEnvironment().production} url={url} publicKey={key} logout={logout} displayName={displayName} avatarUrl={avatarUrl} dashboard={<FinancialDashboard url={url} publicKey={key}/>} operations={<AdvancedOperations url={url} publicKey={key}/>}/>;
 }
