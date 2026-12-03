@@ -911,7 +911,7 @@ export function QuickMovementModal({
             )}
 
             {loadingMeta ? (
-              <p className="fin-loading">Cargando tus cuentas…</p>
+              <p className="fin-loading" role="status">Cargando tus cuentas…</p>
             ) : metadataError ? (
               <button type="button" className="fin-lock-btn-secondary" onClick={() => void loadMetadata()}>Reintentar carga</button>
             ) : accounts.length === 0 || showNewAccount ? (
