@@ -2,7 +2,7 @@
 
 import {createBrowserClient} from '@supabase/ssr';
 import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {ArrowDownLeft, ArrowUpRight, RotateCcw, Search, SlidersHorizontal} from 'lucide-react';
+import {ArrowDownLeft, ArrowUpRight, RotateCcw, Search, SlidersHorizontal, Trash2} from 'lucide-react';
 import {appConfig} from '../../lib/config';
 
 type Movement={id:string;kind:string;description:string;occurred_on:string;reverses_id:string|null};
@@ -23,9 +23,10 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
  const [rows,setRows]=useState<Movement[]>([]),[rowAmounts,setRowAmounts]=useState<Record<string,number>>({}),[rowAccounts,setRowAccounts]=useState<Record<string,string[]>>({}),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [selected,setSelected]=useState<string|null>(null),[entries,setEntries]=useState<Entry[]|null>(null),[names,setNames]=useState<Record<string,string>>({});
  const [related,setRelated]=useState<{description:string;occurred_on:string}|null>(null);
+ const [reversedIds,setReversedIds]=useState<Set<string>|null>(null);
  const request=useRef(0),detailRequest=useRef(0);
  const load=useCallback(async()=>{
-  const version=++request.current;setLoading(true);setError('');setSelected(null);const db=client.schema('finanza_core');
+  const version=++request.current;setLoading(true);setError('');setSelected(null);setReversedIds(null);const db=client.schema('finanza_core');
   const workspace=await db.from('workspaces').select('id').order('created_at').limit(1);
   if(version!==request.current)return;
   if(workspace.error){setError('No fue posible cargar el espacio financiero.');setLoading(false);return;}
@@ -72,6 +73,8 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
       }
     }
   }
+  const candidates=nextRows.filter(r=>r.kind!=='reversal'&&r.kind!=='opening').map(r=>r.id);
+  if(candidates.length){const reversed=await db.from('operations').select('reverses_id').eq('workspace_id',wid).in('reverses_id',candidates);if(version!==request.current)return;if(reversed.error){setError('No pudimos comprobar qué movimientos se pueden revertir.');setReversedIds(null)}else setReversedIds(new Set((reversed.data||[]).map(x=>x.reverses_id).filter((id):id is string=>typeof id==='string')))}else setReversedIds(new Set());
   setRows(nextRows);setRowAmounts(amountsMap);setRowAccounts(accountMap);setMore(hasMore);setLoading(false);
  },[client,page,kind,start,end,search,account,category,contact,status]);
  useEffect(()=>{void load();const refresh=()=>void load();window.addEventListener('finanza:refresh',refresh);return()=>{++request.current;++detailRequest.current;window.removeEventListener('finanza:refresh',refresh)}},[load]);
@@ -85,7 +88,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
   if(version!==detailRequest.current)return;if(linked.error){setError('No fue posible comprobar la reversión asociada.');return}setRelated(linked.data);setEntries(records);
  }
  async function reverseMovement(row:Movement){
-  if(reversing||!workspaceId||row.kind==='reversal'||row.kind==='opening'||related)return;
+  if(reversing||!workspaceId||row.kind==='reversal'||row.kind==='opening'||!reversedIds||reversedIds.has(row.id))return;
   if(!window.confirm(`¿Revertir «${row.description}»? Se ajustarán los saldos y, si corresponde, el pago volverá a quedar pendiente. El movimiento y su reversión quedarán en el historial.`))return;
   if(reverseKey.current?.id!==row.id)reverseKey.current={id:row.id,key:crypto.randomUUID()};
   setReversing(true);setNotice('');setError('');
@@ -162,15 +165,15 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
         <td data-label="Tipo"><span className={`fin-tag is-${tone}`}>{labels[row.kind]||row.kind}</span></td>
         <td data-label="Valor" className={`is-right fin-money ${tone==='income'?'fin-amt-in':tone==='expense'?'fin-amt-expense':'fin-amt-out'}`}>{hasAmt?`${amt>0?'+':''}${money.format(amt)}`:'—'}</td>
         <td data-label="Detalle" className="is-right">
-         <button type="button" className="fin-detail-btn" aria-expanded={selected===row.id} onClick={()=>void showDetail(row)}>
+         <div className="fin-movement-actions"><button type="button" className="fin-detail-btn" aria-expanded={selected===row.id} onClick={()=>void showDetail(row)}>
           {selected===row.id?'Ocultar':'Ver detalle'}
-         </button>
+         </button>{row.kind!=='opening'&&row.kind!=='reversal'&&reversedIds&&!reversedIds.has(row.id)&&<button type="button" className="fin-movement-remove" aria-label={`Revertir ${row.description}`} title="Revertir movimiento" disabled={reversing} onClick={()=>void reverseMovement(row)}><Trash2 size={17}/></button>}</div>
         </td>
        </tr>
        {selected===row.id&&<tr className="fin-table-detail-row"><td colSpan={5}>
         {entries===null?<small>Cargando detalle…</small>:<div className="fin-detail-pills">
          {entries.map(entry=><span key={entry.id}>{names[entry.account_id]||'Cuenta'}: <b className="fin-money">{money.format(Number(entry.amount_cop))}</b></span>)}
-         {related&&<span>{row.reverses_id?'Operación original':'Revertida por'}: <b>{related.description} · {displayDate(related.occurred_on)}</b></span>}{!related&&row.kind!=='reversal'&&row.kind!=='opening'&&<button type="button" className="fin-lock-btn-secondary" disabled={reversing} onClick={()=>void reverseMovement(row)}>{reversing?'Revirtiendo…':'Revertir movimiento'}</button>}
+         {related&&<span>{row.reverses_id?'Operación original':'Revertida por'}: <b>{related.description} · {displayDate(related.occurred_on)}</b></span>}
         </div>}
        </td></tr>}
       </Fragment>;
