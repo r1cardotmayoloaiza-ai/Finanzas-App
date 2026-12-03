@@ -18,6 +18,8 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
  const [page,setPage]=useState(0),[kind,setKind]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[query,setQuery]=useState(''),[search,setSearch]=useState('');
  const [account,setAccount]=useState(''),[category,setCategory]=useState(''),[contact,setContact]=useState(''),[status,setStatus]=useState('');
  const [accounts,setAccounts]=useState<Option[]>([]),[categories,setCategories]=useState<Option[]>([]),[contacts,setContacts]=useState<Option[]>([]),[advanced,setAdvanced]=useState(false);
+ const [workspaceId,setWorkspaceId]=useState(''),[reversing,setReversing]=useState(false),[notice,setNotice]=useState('');
+ const reverseKey=useRef<{id:string;key:string}|null>(null);
  const [rows,setRows]=useState<Movement[]>([]),[rowAmounts,setRowAmounts]=useState<Record<string,number>>({}),[rowAccounts,setRowAccounts]=useState<Record<string,string[]>>({}),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [selected,setSelected]=useState<string|null>(null),[entries,setEntries]=useState<Entry[]|null>(null),[names,setNames]=useState<Record<string,string>>({});
  const [related,setRelated]=useState<{description:string;occurred_on:string}|null>(null);
@@ -28,7 +30,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
   if(version!==request.current)return;
   if(workspace.error){setError('No fue posible cargar el espacio financiero.');setLoading(false);return;}
   if(!workspace.data?.length){setRows([]);setRowAmounts({});setMore(false);setLoading(false);return;}
-  const wid=workspace.data[0].id;
+  const wid=workspace.data[0].id;setWorkspaceId(wid);
   const [ac,ca,co,detail]=await Promise.all([db.from('accounts').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('categories').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('contacts').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('operation_details').select('operation_id').limit(0)]);
   if(version!==request.current)return;const ready=!ac.error&&!ca.error&&!co.error&&!detail.error;setAdvanced(ready);setAccounts(ac.data||[]);setCategories(ca.data||[]);setContacts(co.data||[]);
   if(!ready&&(account||category||contact||status)){setRows([]);setRowAmounts({});setError('No fue posible aplicar todos los filtros. Vuelve a cargar el historial.');setLoading(false);return;}
@@ -82,6 +84,13 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
   const linked=await (row.reverses_id?db.from('operations').select('description,occurred_on').eq('id',row.reverses_id):db.from('operations').select('description,occurred_on').eq('reverses_id',row.id)).maybeSingle();
   if(version!==detailRequest.current)return;if(linked.error){setError('No fue posible comprobar la reversión asociada.');return}setRelated(linked.data);setEntries(records);
  }
+ async function reverseMovement(row:Movement){
+  if(reversing||!workspaceId||row.kind==='reversal'||row.kind==='opening'||related)return;
+  if(!window.confirm(`¿Revertir «${row.description}»? Se ajustarán los saldos y, si corresponde, el pago volverá a quedar pendiente. El movimiento y su reversión quedarán en el historial.`))return;
+  if(reverseKey.current?.id!==row.id)reverseKey.current={id:row.id,key:crypto.randomUUID()};
+  setReversing(true);setNotice('');setError('');
+  try{const date=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const result=await client.schema('finanza_core').rpc('post_operation',{p_workspace:workspaceId,p_key:reverseKey.current.key,p_kind:'reversal',p_account:null,p_amount:null,p_date:date,p_description:`Reversión: ${row.description}`.slice(0,500),p_destination:null,p_obligation:null,p_interest:0,p_reverses:row.id});if(result.error){setError('No se pudo revertir el movimiento. Revisa los pagos posteriores o vuelve a intentar.');return}reverseKey.current=null;setNotice('Movimiento revertido; los saldos se actualizaron.');window.dispatchEvent(new Event('finanza:refresh'))}catch{setError('No se pudo confirmar la reversión. Reintenta para comprobar el resultado.')}finally{setReversing(false)}
+ }
  function resetPage(fn:()=>void){setPage(0);fn()}
  const hasFilters=Boolean(kind||start||end||search||account||category||contact||status);
  const clearFilters=()=>{setPage(0);setKind('');setStart('');setEnd('');setQuery('');setSearch('');setAccount('');setCategory('');setContact('');setStatus('');};
@@ -119,7 +128,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
   {!advanced&&<p className="fin-muted"><small>Los filtros por cuenta, categoría, contacto y estado aún no están disponibles en este entorno.</small></p>}
   </details>
 
-  {error&&<p className="fin-alert" role="alert">{error}</p>}
+  {error&&<p className="fin-alert" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {loading?<p className="fin-loading" role="status">Cargando movimientos…</p>:rows.length===0?<div className="fin-empty"><p>No hay movimientos para esta búsqueda.</p></div>:<div className="fin-table-wrap">
    <table className="fin-table">
     <thead>
@@ -161,7 +170,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
        {selected===row.id&&<tr className="fin-table-detail-row"><td colSpan={5}>
         {entries===null?<small>Cargando detalle…</small>:<div className="fin-detail-pills">
          {entries.map(entry=><span key={entry.id}>{names[entry.account_id]||'Cuenta'}: <b className="fin-money">{money.format(Number(entry.amount_cop))}</b></span>)}
-         {related&&<span>{row.reverses_id?'Operación original':'Revertida por'}: <b>{related.description} · {displayDate(related.occurred_on)}</b></span>}
+         {related&&<span>{row.reverses_id?'Operación original':'Revertida por'}: <b>{related.description} · {displayDate(related.occurred_on)}</b></span>}{!related&&row.kind!=='reversal'&&row.kind!=='opening'&&<button type="button" className="fin-lock-btn-secondary" disabled={reversing} onClick={()=>void reverseMovement(row)}>{reversing?'Revirtiendo…':'Revertir movimiento'}</button>}
         </div>}
        </td></tr>}
       </Fragment>;
