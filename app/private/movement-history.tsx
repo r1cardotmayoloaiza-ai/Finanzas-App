@@ -140,7 +140,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
       <th>Concepto</th>
       <th>Tipo</th>
       <th className="is-right">Valor</th>
-      <th className="is-right">Detalle</th>
+      <th className="is-right">Acciones</th>
      </tr>
     </thead>
     <tbody>
@@ -149,6 +149,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
       const hasAmt=typeof amt==='number'&&!Number.isNaN(amt);
       const tone=row.kind==='income'?'income':row.kind==='expense'?'expense':'neutral';
       const accountLabel=rowAccounts[row.id]?.join(' · ')||'Cuenta no disponible';
+      const showExtraDetail=['transfer','card_payment','reversal'].includes(row.kind)||Boolean(reversedIds?.has(row.id));
       return <Fragment key={row.id}>
        <tr className={selected===row.id?'is-expanded':''}>
         <td data-label="Fecha" className="fin-table-date"><time dateTime={row.occurred_on}>{displayDate(row.occurred_on)}</time></td>
@@ -165,14 +166,14 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
         <td data-label="Tipo"><span className={`fin-tag is-${tone}`}>{labels[row.kind]||row.kind}</span></td>
         <td data-label="Valor" className={`is-right fin-money ${tone==='income'?'fin-amt-in':tone==='expense'?'fin-amt-expense':'fin-amt-out'}`}>{hasAmt?`${amt>0?'+':''}${money.format(amt)}`:'—'}</td>
         <td data-label="Detalle" className="is-right">
-         <div className="fin-movement-actions"><button type="button" className="fin-detail-btn" aria-expanded={selected===row.id} onClick={()=>void showDetail(row)}>
+         <div className="fin-movement-actions">{showExtraDetail&&<button type="button" className="fin-detail-btn" aria-expanded={selected===row.id} onClick={()=>void showDetail(row)}>
           {selected===row.id?'Ocultar':'Ver detalle'}
-         </button>{row.kind!=='opening'&&row.kind!=='reversal'&&reversedIds&&!reversedIds.has(row.id)&&<button type="button" className="fin-movement-remove" aria-label={`Revertir ${row.description}`} title="Revertir movimiento" disabled={reversing} onClick={()=>void reverseMovement(row)}><Trash2 size={17}/></button>}</div>
+         </button>}{row.kind!=='opening'&&row.kind!=='reversal'&&reversedIds&&!reversedIds.has(row.id)&&<button type="button" className="fin-movement-remove" aria-label={`Revertir ${row.description}`} title="Revertir movimiento" disabled={reversing} onClick={()=>void reverseMovement(row)}><Trash2 size={17}/></button>}</div>
         </td>
        </tr>
        {selected===row.id&&<tr className="fin-table-detail-row"><td colSpan={5}>
         {entries===null?<small>Cargando detalle…</small>:<div className="fin-detail-pills">
-         {entries.map(entry=><span key={entry.id}>{names[entry.account_id]||'Cuenta'}: <b className="fin-money">{money.format(Number(entry.amount_cop))}</b></span>)}
+         {['transfer','card_payment'].includes(row.kind)&&entries.map(entry=><span key={entry.id}>{names[entry.account_id]||'Cuenta'}: <b className="fin-money">{money.format(Number(entry.amount_cop))}</b></span>)}
          {related&&<span>{row.reverses_id?'Operación original':'Revertida por'}: <b>{related.description} · {displayDate(related.occurred_on)}</b></span>}
         </div>}
        </td></tr>}
