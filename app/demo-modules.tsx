@@ -3,12 +3,13 @@ import { useState } from "react";
 import { DemoCalculators } from "./demo-calculators";
 import { prioritize } from "../lib/profile-experience";
 import { ResponsiveContainer, BarChart, Bar, XAxis, Tooltip } from "recharts";
-import { ChevronDown, ChevronRight, LayoutDashboard, WalletCards, CalendarDays, TrendingUp, Wrench, UserRound, Search, ArrowUpRight, Calculator, CheckCircle2, Target, Bot } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutDashboard, WalletCards, CalendarDays, TrendingUp, Wrench, UserRound, Search, ArrowUpRight, Calculator, CheckCircle2, Target, Bot, Landmark } from "lucide-react";
 
 export const sections = [
   {title:"Inicio", icon:LayoutDashboard, items:["Inicio"]},
   {title:"Mi dinero", icon:WalletCards, items:["Mi dinero","Movimientos","Cuentas","Clientes y proveedores","Ingresos","Gastos","Transferencias"]},
-  {title:"Organización financiera", icon:Target, items:["Organización financiera","Presupuestos","Deudas","Cuentas por cobrar","Cuentas por pagar","Recordatorios"]},
+  {title:"Organización financiera", icon:Target, items:["Organización financiera","Presupuestos","Cuentas por cobrar","Cuentas por pagar","Recordatorios"]},
+  {title:"Deudas y préstamos", icon:Landmark, items:["Deudas"]},
   {title:"Mi crecimiento", icon:TrendingUp, items:["Mi crecimiento","Ahorros","Bolsillos de ahorro","Metas de ventas","Mi patrimonio","Mi futuro financiero"]},
   {title:"Calendario", icon:CalendarDays, items:["Calendario"]},
   {title:"Herramientas", icon:Wrench, items:["Herramientas","Calculadoras financieras","Archivo de documentos","Informes","Academia financiera"]},
@@ -20,11 +21,11 @@ export const sectionFor = (active:string) => sections.find(section => section.it
 const displayName = (name:string) => ({"Mi dinero":"Resumen","Organización financiera":"Resumen","Mi crecimiento":"Resumen","Mi cuenta":"Resumen","Clientes y proveedores":"Contactos","Ahorros":"Sueños y metas","Deudas":"Deudas y préstamos","Recordatorios":"Compromisos"} as Record<string,string>)[name] || name;
 export function DemoNavigation({active,onNavigate}:{active:string;onNavigate:(name:string)=>void}) {
   const selected=sectionFor(active)?.title;
-  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.map(({title,icon:Icon,items})=><button type="button" title={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(title==="Mi dinero"?"Movimientos":items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
+  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.map(({title,icon:Icon,items})=><button type="button" title={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(title==="Mi dinero"?"Movimientos":title==="Organización financiera"?"Cuentas por cobrar":items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
 }
 export function SectionNavigation({active,onNavigate,priorities=[],profile}:{active:string;onNavigate:(name:string)=>void;priorities?:string[];profile?:string}) {
   const section=sectionFor(active); if(!section || section.items.length<2)return null;
-  const hidden=section.title==="Mi dinero"?["Mi dinero","Ingresos","Gastos","Transferencias"]:[];
+  const hidden=section.title==="Mi dinero"?["Mi dinero","Ingresos","Gastos","Transferencias"]:section.title==="Organización financiera"?["Organización financiera"]:[];
   const items=section.items.filter(item=>!hidden.includes(item));
   const pension=profile==='Pensionado'&&section.title==='Organización financiera';
   const secondary=['Cuentas por cobrar','Cuentas por pagar'];
