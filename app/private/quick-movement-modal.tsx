@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { appConfig } from "../../lib/config";
+import { BankLogo, detectBankBrand } from "./bank-logo";
 
 type Account = { id: string; name: string; kind: string; balance: number };
 type Category = { id: string; name: string; kind: string };
@@ -1017,6 +1018,7 @@ export function QuickMovementModal({
                 <div className="fin-account-cards-grid" role="radiogroup" aria-label="Selecciona una cuenta">
                   {accounts.filter(acc => !initialAccountId || acc.id === initialAccountId).map((acc) => {
                     const selected = accountId === acc.id;
+                    const bank = detectBankBrand(acc.name);
                     return (
                       <button
                         key={acc.id}
@@ -1027,8 +1029,8 @@ export function QuickMovementModal({
                         onClick={() => setAccountId(acc.id)}
                       >
                         <div className="fin-account-card-top">
-                          <span className="fin-account-card-icon">
-                            <AccountKindIcon kind={acc.kind} />
+                          <span className={`fin-account-card-icon ${bank ? "has-bank-logo" : ""}`}>
+                            {bank ? <BankLogo brand={bank} label={acc.name} /> : <AccountKindIcon kind={acc.kind} />}
                           </span>
                           {selected && (
                             <span className="fin-account-card-check" aria-hidden="true">
