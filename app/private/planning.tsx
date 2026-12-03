@@ -1,6 +1,7 @@
 "use client";
 import {MoneyInput} from "./money-input";
-import {ArrowUpRight,Bell,CalendarDays,Check,Flag,Gauge,Link2,Pencil,PiggyBank,Plus,Sparkles,Target,Trash2,Trophy,Unlink} from 'lucide-react';
+import {GoalContribution} from './goal-contribution';
+import {ArrowUpRight,Bell,CalendarDays,Check,Flag,Gauge,Link2,Pencil,PiggyBank,Plus,Sparkles,Target,Trash2,Trophy,Unlink,X} from 'lucide-react';
 import {createBrowserClient} from '@supabase/ssr';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {savingsByMonth} from '../../lib/savings-months.mjs';
@@ -145,7 +146,8 @@ export function Planning({url,publicKey,kind,onNavigate}:{url:string;publicKey:s
  const db=useMemo(()=>createBrowserClient(url,publicKey).schema('finanza_core'),[url,publicKey]);
  const [workspace,setWorkspace]=useState(''),[items,setItems]=useState<Item[]|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[editing,setEditing]=useState<Item|null>(null);
  const [selectedId,setSelectedId]=useState(''),[linkable,setLinkable]=useState<LinkablePocket[]>([]),[linksByGoal,setLinksByGoal]=useState<Record<string,string[]>>({}),[paceByGoal,setPaceByGoal]=useState<Record<string,string>>({}),[formOpen,setFormOpen]=useState(false);
- const version=useRef(0),lock=useRef(false),pending=useRef<{signature:string;id:string}|null>(null);
+ const version=useRef(0),lock=useRef(false),pending=useRef<{signature:string;id:string}|null>(null),goalDialog=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{const d=goalDialog.current;if(!d||kind!=='goal')return;if(formOpen&&!d.open)d.showModal();else if(!formOpen&&d.open)d.close()},[formOpen,kind]);
 
  const load=useCallback(async()=>{
   const v=++version.current;
@@ -360,8 +362,8 @@ export function Planning({url,publicKey,kind,onNavigate}:{url:string;publicKey:s
       <h2>Corre hacia tu próximo objetivo</h2>
       <p>Sigue tu avance en vivo, vincula tus bolsillos de ahorro y calcula cuánto te falta al ritmo actual.</p>
      </div>
-     <button type="button" className="fin-primary" onClick={()=>{pending.current=null;setEditing(null);setFormOpen(prev=>!prev);}}>
-      <Plus size={17}/> {formOpen?'Ocultar formulario':'Nuevo sueño'}
+     <button type="button" className="fin-primary" onClick={()=>{pending.current=null;setEditing(null);setFormOpen(true);}}>
+      <Plus size={17}/> Nuevo sueño
      </button>
     </div>
 
@@ -373,14 +375,19 @@ export function Planning({url,publicKey,kind,onNavigate}:{url:string;publicKey:s
       <div className="fin-goals-empty-note">
        <Sparkles size={18}/>
        <div>
-        <strong>Crea tu primera meta abajo</strong>
+        <strong>Crea tu primer sueño</strong>
         <p>Luego podrás vincular tus bolsillos de ahorro para ver al corredor avanzar y proyectar cuánto te falta.</p>
        </div>
       </div>
      </div>
     ):(
      <>
-      {items.length>1&&(
+
+      {activeGoal&&activeStats&&(
+       <>
+        <GoalRunnerTrack pct={activeStats.pct} title={activeGoal.title} target={activeStats.target} accumulated={activeStats.accumulated} hideValues={false}/>
+        <GoalContribution url={url} publicKey={publicKey} workspace={workspace} goalId={activeGoal.id} pots={activeStats.linkedPockets.filter(p=>p.kind==='pot').map(p=>({id:p.key.slice(4),name:p.name}))} onNavigate={onNavigate}/>
+              {items.length>1&&(
        <div className="fin-goal-selector" role="tablist" aria-label="Elige un sueño">
         {items.slice(0,500).map(item=>{
          const itemTarget=Math.max(1,Number(item.target_cop||0));
@@ -396,9 +403,6 @@ export function Planning({url,publicKey,kind,onNavigate}:{url:string;publicKey:s
        </div>
       )}
 
-      {activeGoal&&activeStats&&(
-       <>
-        <GoalRunnerTrack pct={activeStats.pct} title={activeGoal.title} target={activeStats.target} accumulated={activeStats.accumulated} hideValues={false}/>
 
         <div className="fin-goal-section">
          <div className="fin-goal-section-head">
@@ -517,7 +521,7 @@ export function Planning({url,publicKey,kind,onNavigate}:{url:string;publicKey:s
           <div>
            <span className="fin-eyebrow">CONECTA TU AHORRO REAL</span>
            <h3>Bolsillos de ahorro vinculados</h3>
-           <p>Vincula tus ahorros independientes o bolsillos en cuentas para sumar su saldo real sin mover ni duplicar tu dinero.</p>
+           <p>Vincula tus ahorros independientes o bolsillos en cuentas para mostrar su saldo en esta meta. Los vínculos se guardan solo en este navegador.</p>
           </div>
           {onNavigate&&(
            <button type="button" className="fin-lock-btn-secondary" onClick={()=>onNavigate('Bolsillos de ahorro')}>
@@ -581,20 +585,22 @@ export function Planning({url,publicKey,kind,onNavigate}:{url:string;publicKey:s
     )}
    </section>
 
-   {(formOpen||editing||items?.length===0)&&(
-    <section className="fin-panel fin-goal-form-panel">
+   <dialog ref={goalDialog} className="fin-day-dialog fin-goal-form-dialog" aria-labelledby="fin-goal-form-title" onCancel={e=>{if(busy)e.preventDefault()}} onClose={()=>{if(!lock.current){setFormOpen(false);setEditing(null)}}}>
+   {formOpen&&(
+    <div className="fin-goal-form-panel">
      <div className="fin-goals-top">
       <div>
        <span className="fin-eyebrow">{editing?'ACTUALIZAR SUEÑO':'NUEVA META'}</span>
-       <h3>{editing?`Editar «${editing.title}»`:'Añadir sueño o meta'}</h3>
+       <h2 id="fin-goal-form-title">{editing?`Editar «${editing.title}»`:'Añadir sueño o meta'}</h2>
        <p>El avance manual es opcional; puedes dejarlo en $0 y llevar el progreso con tus bolsillos vinculados.</p>
       </div>
+      <button type="button" className="fin-modal-close" aria-label="Cerrar" disabled={busy} onClick={()=>{setFormOpen(false);setEditing(null)}}><X size={20}/></button>
      </div>
      <form action={save} className="fin-form fin-goal-form" key={`goal-${editing?.id||'new'}`}>
       <label>Nombre del sueño<input name="title" required maxLength={120} placeholder="Ej. Viaje, moto, fondo de emergencia" defaultValue={editing?.title||''}/></label>
       <div className="fin-two">
-       <label>Meta total (COP)<MoneyInput name="target" inputMode="numeric" min="1" max="9000000000000" step="1" required defaultValue={editing?.target_cop??''}/></label>
-       <label>Avance manual extra (COP)<MoneyInput name="progress" inputMode="numeric" min="0" max="9000000000000" step="1" required defaultValue={editing?.progress_cop??0}/></label>
+       <label>¿Cuánto quieres reunir? (COP)<MoneyInput name="target" inputMode="numeric" min="1" max="9000000000000" step="1" required defaultValue={editing?.target_cop??''}/></label>
+       <label>¿Cuánto tienes ahorrado aparte? (COP)<MoneyInput name="progress" inputMode="numeric" min="0" max="9000000000000" step="1" required defaultValue={editing?.progress_cop??0}/></label>
       </div>
       <label>Fecha objetivo (opcional)<input type="date" name="due" defaultValue={editing?.due_on||''}/></label>
       <div className="fin-pay-form-actions">
@@ -605,8 +611,9 @@ export function Planning({url,publicKey,kind,onNavigate}:{url:string;publicKey:s
       </div>
      </form>
      {message&&<p className="fin-pay-notice" role="status">{message}</p>}
-    </section>
+    </div>
    )}
+   </dialog>
 
    {message&&!formOpen&&!editing&&items&&items.length>0&&<p className="fin-pay-notice" role="status">{message}</p>}
   </div>

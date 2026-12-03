@@ -1,0 +1,13 @@
+"use client";
+import {createBrowserClient} from '@supabase/ssr';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {ArrowUpRight,PiggyBank,Target} from 'lucide-react';
+type Amount={amount_cop:number|string};
+const money=new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0});
+export function GoalsDashboard({url,publicKey}:{url:string;publicKey:string}){
+ const db=useMemo(()=>createBrowserClient(url,publicKey).schema('finanza_core'),[url,publicKey]);const [data,setData]=useState<{total:bigint;goals:number}|null>(null);const version=useRef(0);
+ const load=useCallback(async()=>{const v=++version.current;try{const w=await db.from('workspaces').select('id').order('created_at').limit(1);if(w.error||!w.data?.[0])throw Error();const wid=w.data[0].id;async function all<T>(table:string,columns:string){const rows:T[]=[];for(let n=0;;n+=500){let q=db.from(table).select(columns).eq('workspace_id',wid).order('id').range(n,n+499);if(table==='planning_items')q=q.eq('kind','goal').eq('archived',false);const r=await q;if(r.error)throw r.error;rows.push(...r.data as T[]);if(r.data.length<500)return rows}}const [goals,deposits,withdrawals]=await Promise.all([all<{id:string}>('planning_items','id'),all<Amount>('savings_deposits','id,amount_cop'),all<Amount>('savings_withdrawals','id,amount_cop')]);if(v!==version.current)return;const total=deposits.reduce((n,x)=>n+BigInt(x.amount_cop),BigInt(0))-withdrawals.reduce((n,x)=>n+BigInt(x.amount_cop),BigInt(0));setData({total,goals:goals.length})}catch{if(v===version.current)setData(null)}},[db]);
+ useEffect(()=>{void load();const refresh=()=>void load();window.addEventListener('finanza:refresh',refresh);return()=>{++version.current;window.removeEventListener('finanza:refresh',refresh)}},[load]);
+ if(!data)return null;
+ return <section className="fin-panel fin-goals-dashboard"><div className="fin-goals-dashboard-head"><div><span className="fin-eyebrow">TUS PROYECTOS</span><h2>Tu ahorro y tus metas</h2></div><PiggyBank size={21}/></div><div className="fin-goals-dashboard-main"><span>Ahorro independiente</span><strong className="fin-money">{money.format(data.total)}</strong><small>Se muestra por separado del saldo de tus cuentas.</small></div><div className="fin-goals-dashboard-actions"><button type="button" onClick={()=>window.dispatchEvent(new Event('finanza:open-savings'))}><PiggyBank size={17}/> Ver ahorros <ArrowUpRight size={15}/></button><button type="button" onClick={()=>window.dispatchEvent(new Event('finanza:open-goals'))}><Target size={17}/> Mis metas <span>{data.goals}</span><ArrowUpRight size={15}/></button></div></section>;
+}

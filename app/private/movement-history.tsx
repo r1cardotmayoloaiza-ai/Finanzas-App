@@ -19,6 +19,15 @@ function periodRange(period:'day'|'week'|'month'|'year'){
 }
 function displayDate(value:string){const parts=value.split('-');return parts.length===3?`${parts[2]}/${parts[1]}/${parts[0]}`:value;}
 
+function GoalExpenses({client,workspace,start,end,search,status}:{client:ReturnType<typeof createBrowserClient>;workspace:string;start:string;end:string;search:string;status:string}){
+ const [rows,setRows]=useState<{id:string;description:string;amount_cop:number;occurred_on:string;reversed_at:string|null}[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0),[limit,setLimit]=useState(20);
+ const key=useRef<{id:string;value:string}|null>(null);
+ useEffect(()=>{const refresh=()=>setRevision(n=>n+1);window.addEventListener('finanza:refresh',refresh);return()=>window.removeEventListener('finanza:refresh',refresh)},[]);
+ useEffect(()=>{let active=true;async function load(){if(!workspace)return;let q=client.schema('finanza_core').from('savings_goal_expenses').select('id,description,amount_cop,occurred_on,reversed_at').eq('workspace_id',workspace).order('occurred_on',{ascending:false}).order('created_at',{ascending:false}).limit(limit+1);if(start)q=q.gte('occurred_on',start);if(end)q=q.lte('occurred_on',end);if(search)q=q.ilike('description',`%${search.replace(/[\\%_]/g,'\\$&')}%`);if(status==='active')q=q.is('reversed_at',null);if(status==='reversed')q=q.not('reversed_at','is',null);const result=await q;if(!active)return;if(result.error){setRows([]);setError(['42P01','PGRST205'].includes(result.error.code)?'':'No pudimos cargar los gastos desde metas.');return}setError('');setRows(result.data||[])}void load();return()=>{active=false}},[client,workspace,start,end,search,status,revision,limit]);
+ async function reverse(row:{id:string;description:string}){if(busy||!window.confirm(`¿Revertir «${row.description}»? El dinero regresará al ahorro de la meta y el gasto se retirará del dashboard. No se modifican tus cuentas.`))return;if(key.current?.id!==row.id)key.current={id:row.id,value:crypto.randomUUID()};setBusy(true);setError('');try{const result=await client.schema('finanza_core').rpc('reverse_goal_savings_expense',{p_workspace:workspace,p_expense:row.id,p_key:key.current.value});if(result.error){setError('No se pudo revertir el gasto. Vuelve a intentarlo.');return}key.current=null;window.dispatchEvent(new Event('finanza:refresh'))}catch{setError('No se pudo confirmar la reversión. Vuelve a intentarlo.')}finally{setBusy(false)}}
+ return <>{error&&<p className="fin-alert" role="alert">{error}</p>}{rows.length>0&&<section aria-label="Gastos desde metas"><h3>Gastos desde metas</h3><ul className="fin-list">{rows.slice(0,limit).map(row=><li key={row.id}><span className="fin-list-icon"><ArrowUpRight size={18}/></span><span><strong>{row.description}</strong><small>{displayDate(row.occurred_on)} · {row.reversed_at?'Revertido':'Retiro de ahorro'}</small></span><strong className="fin-amt-expense">−{money.format(Number(row.amount_cop))}</strong>{!row.reversed_at&&<button type="button" className="fin-movement-remove" aria-label={`Revertir ${row.description}`} title="Revertir gasto" disabled={busy} onClick={()=>void reverse(row)}><Trash2 size={17}/></button>}</li>)}</ul>{rows.length>limit&&<button type="button" className="fin-detail-btn" onClick={()=>setLimit(n=>n+20)}>Ver más gastos</button>}</section>}</>;
+}
+
 export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
  const client=useMemo(()=>createBrowserClient(url,publicKey),[url,publicKey]);
  const [page,setPage]=useState(0),[kind,setKind]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[query,setQuery]=useState(''),[search,setSearch]=useState('');
@@ -139,7 +148,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
   </details>
 
   {error&&<p className="fin-alert" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-  {loading?<p className="fin-loading" role="status">Cargando movimientos…</p>:rows.length===0?<div className="fin-empty"><p>No hay movimientos para esta búsqueda.</p></div>:<div className="fin-table-wrap">
+  {loading?<p className="fin-loading" role="status">Cargando movimientos…</p>:rows.length===0?<div className="fin-empty"><p>No hay movimientos de cuentas para esta búsqueda.</p></div>:<div className="fin-table-wrap">
    <table className="fin-table">
     <thead>
      <tr>
@@ -190,6 +199,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
    </table>
   </div>}
 
+  {page===0&&(!kind||kind==='expense')&&!account&&!category&&!contact&&status!=='reversal'&&<GoalExpenses client={client} workspace={workspaceId} start={start} end={end} search={search} status={status}/>}
   <div className="fin-pagination">
    <button type="button" className="fin-lock-btn-secondary" disabled={page===0||loading} onClick={()=>setPage(p=>p-1)}>Anterior</button>
    <span>Página {page+1}</span>
