@@ -668,3 +668,9 @@
  .fin-goal-runner.is-running,.fin-goal-runner.is-celebrating,.fin-goal-runner.is-running .fin-runner-leg-a,.fin-goal-runner.is-running .fin-runner-leg-b,.fin-goal-runner.is-running .fin-runner-arm-a,.fin-goal-runner.is-running .fin-runner-arm-b,.fin-runner-wind,.fin-goal-finish-flag{animation:none}
  .fin-goal-runner-slot,.fin-goal-road-fill,.fin-wealth-ratio-track span{transition:none}
 }
+
+/* Logos automáticos de bancos y billeteras en Cuentas */
+.fin-account-tile-icon.has-bank-logo,.fin-account-card-icon.has-bank-logo,.fin-account-card-btn.is-selected .fin-account-card-icon.has-bank-logo{background:transparent;padding:0;overflow:hidden;box-shadow:0 6px 16px rgba(5,14,34,.22)}
+.fin-bank-svg{display:block;width:100%;height:100%}
+.fin-account-detail-title{display:flex;align-items:center;gap:12px;min-width:0}
+.fin-account-detail-title .fin-account-tile-icon{flex:none}
