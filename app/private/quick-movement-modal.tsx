@@ -119,6 +119,8 @@ export function QuickMovementModal({
   open,
   initialKind,
   initialAccountId,
+  initialAmount,
+  initialDescription,
   url,
   publicKey,
   onClose,
@@ -128,6 +130,8 @@ export function QuickMovementModal({
   open: boolean;
   initialKind: MovementKind;
   initialAccountId?: string;
+  initialAmount?: number | null;
+  initialDescription?: string;
   url: string;
   publicKey: string;
   onClose: () => void;
@@ -265,8 +269,8 @@ export function QuickMovementModal({
     setKind(initialKind);
     setAccountId(initialAccountId || "");
     setMode("manual");
-    setAmount("");
-    setDescription("");
+    setAmount(initialAmount ? String(initialAmount) : "");
+    setDescription(initialDescription || "");
     setDate(bogotaToday());
     setCategoryId("");
     setContactId("");
@@ -286,7 +290,7 @@ export function QuickMovementModal({
     setQuickAccKind("cash");
     idempotency.current = null;
     void loadMetadata();
-  }, [open, initialKind, loadMetadata]);
+  }, [open, initialKind, initialAmount, initialDescription, loadMetadata]);
 
   useEffect(() => {
     if (!open) return;
