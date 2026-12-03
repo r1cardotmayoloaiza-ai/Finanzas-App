@@ -170,6 +170,8 @@ export function QuickMovementModal({
 
   const [analyzing, setAnalyzing] = useState(false);
   const [aiConsent, setAiConsent] = useState(false);
+  const [consentKey, setConsentKey] = useState("");
+  const [showConsent, setShowConsent] = useState(true);
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [aiStatus, setAiStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState("");
@@ -177,6 +179,9 @@ export function QuickMovementModal({
 
   const idempotency = useRef<{ sig: string; key: string } | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const discardAudio = useRef(false);
+  const isOpenRef = useRef(open);
+  isOpenRef.current = open;
   const chunksRef = useRef<Blob[]>([]);
   const speechRef = useRef<SpeechRecognitionLike | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -271,6 +276,8 @@ export function QuickMovementModal({
     setTranscript("");
     setAudioData(null);
     setAiConsent(false);
+    setConsentKey("");
+    setShowConsent(true);
     setNeedsConfirm(false);
     setAiStatus(null);
     setError("");
@@ -279,6 +286,26 @@ export function QuickMovementModal({
     idempotency.current = null;
     void loadMetadata();
   }, [open, initialKind, loadMetadata]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void supabase.auth.getUser().then(({data}) => {
+      if (!active || !data.user?.id) return;
+      const key = `finanza:ai-consent:v1:${data.user.id}`;
+      setConsentKey(key);
+      try { const accepted = localStorage.getItem(key) === "accepted"; setAiConsent(accepted); setShowConsent(!accepted); } catch { /* Ask again when storage is unavailable. */ }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [open, supabase]);
+
+  useEffect(() => {
+    if (open) return;
+    discardAudio.current = true;
+    try { if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop(); } catch {}
+    try { speechRef.current?.stop(); } catch {}
+    setRecording(false); setDictating(false);
+  }, [open]);
 
   useEffect(() => {
     return () => {
@@ -411,9 +438,12 @@ export function QuickMovementModal({
     setAudioData(null);
     setSeconds(0);
     chunksRef.current = [];
+    discardAudio.current = false;
 
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!isOpenRef.current) { stream.getTracks().forEach((t) => t.stop()); return; }
 
       try {
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -448,12 +478,13 @@ export function QuickMovementModal({
         if (ev.data.size > 0) chunksRef.current.push(ev.data);
       };
       recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
+        stream?.getTracks().forEach((t) => t.stop());
         if (timerRef.current) window.clearInterval(timerRef.current);
         stopAudioMeter();
         const rawType = recorder.mimeType || preferred || "audio/webm";
         const cleanMime = rawType.split(";")[0].trim() || "audio/webm";
         const blob = new Blob(chunksRef.current, { type: cleanMime });
+        if (discardAudio.current) { chunksRef.current = []; return; }
         if (blob.size > 0) {
           const b64 = await blobToBase64(blob);
           const audioObj = { base64: b64, mimeType: cleanMime };
@@ -472,6 +503,8 @@ export function QuickMovementModal({
       setRecording(true);
       timerRef.current = window.setInterval(() => setSeconds((s) => s + 1), 1000);
     } catch {
+      stream?.getTracks().forEach((t) => t.stop());
+      stopAudioMeter();
       setError("No se pudo abrir el micrófono. Verifica permisos o usa «Dictado rápido» / texto.");
     }
   };
@@ -497,6 +530,7 @@ export function QuickMovementModal({
     setError("");
     setAiStatus(null);
     let latest = "";
+    discardAudio.current = false;
     try {
       const rec = new SpeechCtor();
       rec.lang = "es-CO";
@@ -513,7 +547,7 @@ export function QuickMovementModal({
       rec.onerror = () => setDictating(false);
       rec.onend = () => {
         setDictating(false);
-        if (latest.trim()) {
+        if (!discardAudio.current && latest.trim()) {
           void analyzeWithAI("text", latest.trim(), null);
         }
       };
@@ -721,12 +755,12 @@ export function QuickMovementModal({
               </button>
             </div>
 
-            {mode !== "manual" && (
+            {mode !== "manual" && (showConsent || !aiConsent ? (
               <label className="fin-ai-consent">
-                <input type="checkbox" checked={aiConsent} disabled={recording || analyzing || dictating} onChange={(event) => setAiConsent(event.target.checked)} />
+                <input type="checkbox" checked={aiConsent} disabled={recording || analyzing || dictating} onChange={(event) => {const accepted=event.target.checked;setAiConsent(accepted);if(consentKey)try{if(accepted)localStorage.setItem(consentKey,"accepted");else localStorage.removeItem(consentKey)}catch{}if(accepted)setShowConsent(false)}} />
                 <span>Autorizo analizar este contenido. La foto, el audio o el texto y las categorías pueden enviarse a Google o OpenAI, según el proveedor configurado. El dictado rápido puede usar el servicio de voz del navegador. <a href="/privacidad" target="_blank" rel="noopener noreferrer">Consultar privacidad</a>.</span>
               </label>
-            )}
+            ) : <p className="fin-ai-consent-summary">Permiso de IA activado · <button type="button" disabled={recording || analyzing || dictating} onClick={()=>setShowConsent(true)}>Cambiar permiso</button></p>)}
 
             {mode === "photo" && (
               <div className="fin-ai-panel fin-tab-pane">
@@ -856,7 +890,6 @@ export function QuickMovementModal({
                       type="text"
                       inputMode="numeric"
                       required
-                      autoFocus={mode === "manual"}
                       placeholder="0"
                       value={formatPesos(amount)}
                       onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
