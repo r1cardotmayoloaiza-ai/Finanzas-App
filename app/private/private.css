@@ -445,3 +445,6 @@
 .fin-dashboard .fin-obligations{background:radial-gradient(circle at 100% 0%,#8d70e51e,transparent 48%),var(--fin-surface)}
 .fin-dashboard .fin-accounts-banner{background:radial-gradient(circle at 100% 0%,#15af9521,transparent 48%),var(--fin-surface)}
 .fin-calendar-debt-group{gap:12px}.fin-calendar-debt-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:var(--fin-soft);color:var(--fin-blue)}
+
+.fin-view-movements{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;margin-top:16px;padding:12px 14px;border:1px solid #5088fa55;border-radius:12px;background:linear-gradient(110deg,#2368d52b,#13aa9a17),var(--fin-bg);color:var(--fin-blue);font-weight:700;text-align:left;cursor:pointer}
+.fin-view-movements:hover{border-color:var(--fin-blue)}
