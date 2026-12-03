@@ -470,3 +470,201 @@
 .fin-history-periods{display:flex;gap:6px;overflow-x:auto;padding:2px 0 14px}.fin-history-periods button{flex:1;min-width:55px;min-height:40px;padding:8px;border:1px solid var(--fin-line);border-radius:10px;background:var(--fin-bg);color:var(--fin-muted);font-size:12px;font-weight:700}.fin-history-periods button[aria-pressed=true]{background:linear-gradient(120deg,#215dd9,#078d83);color:white;border-color:transparent}
 .fin-frequency{border:0;padding:0;margin:4px 0}.fin-frequency legend{font-weight:700;margin-bottom:10px}.fin-frequency>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.fin-frequency label{display:block;position:relative;cursor:pointer}.fin-frequency input{position:absolute;opacity:0;width:1px;height:1px}.fin-frequency label>span{display:grid;gap:4px;padding:13px;border:1px solid var(--fin-line);border-radius:12px;background:var(--fin-bg);color:var(--fin-ink)}.fin-frequency label:nth-child(2)>span{background:linear-gradient(130deg,#a772d81f,transparent),var(--fin-bg)}.fin-frequency label:nth-child(3)>span{background:linear-gradient(130deg,#0fba9e1f,transparent),var(--fin-bg)}.fin-frequency label:nth-child(1)>span{background:linear-gradient(130deg,#2877ea25,transparent),var(--fin-bg)}.fin-frequency input:checked+span{border-color:#1f8ce2;box-shadow:0 0 0 2px #2e83ee45}.fin-frequency input:focus-visible+span{outline:3px solid #70a1ff;outline-offset:2px}.fin-frequency small{color:var(--fin-muted);font-weight:400;font-size:11px}
 .fin-savings-create .fin-form>button{min-height:46px}.fin-savings-create>p{line-height:1.5}.fin-savings-months{margin:24px 0;padding:16px;border:1px solid var(--fin-line);border-radius:15px;background:var(--fin-bg)}.fin-savings-months-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px}.fin-savings-months-head h3{margin:0;font-size:15px}.fin-savings-months-head>span{color:var(--fin-muted);font-size:11px}.fin-savings-months ul{padding:0;margin:10px 0 0;list-style:none}.fin-savings-months li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--fin-line)}.fin-savings-months li>div{display:grid;gap:5px;min-width:0}.fin-savings-months li strong{text-transform:capitalize;font-size:13px}.fin-savings-months li small{color:var(--fin-muted);font-size:11px;line-height:1.5}.fin-savings-months li>b{font-size:13px;overflow-wrap:anywhere;text-align:right}
+
+/* Sueños y metas: corredor animado, cómo voy y bolsillos vinculados */
+@keyframes finRunBounce{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes finRunLegA{0%,100%{transform:rotate(-22deg)}50%{transform:rotate(24deg)}}
+@keyframes finRunLegB{0%,100%{transform:rotate(24deg)}50%{transform:rotate(-22deg)}}
+@keyframes finRunArmA{0%,100%{transform:rotate(20deg)}50%{transform:rotate(-24deg)}}
+@keyframes finRunArmB{0%,100%{transform:rotate(-22deg)}50%{transform:rotate(20deg)}}
+@keyframes finCelebrate{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.06)}}
+@keyframes finWindStreak{0%{opacity:.85;transform:translateX(0) scaleX(1)}100%{opacity:0;transform:translateX(-18px) scaleX(.5)}}
+@keyframes finFlagWave{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(6deg)}}
+
+.fin-goals-wrap{display:grid;gap:20px;max-width:980px;margin-top:20px}
+.fin-goals-hero{display:grid;gap:22px}
+.fin-goals-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.fin-goals-top h2,.fin-goals-top h3{margin:5px 0 6px;font-size:22px;letter-spacing:-.03em}
+.fin-goals-top p{margin:0;color:var(--fin-muted);font-size:13px;max-width:560px}
+.fin-goal-selector{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.fin-goal-selector button{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:8px 14px;border:1px solid var(--fin-line);border-radius:12px;background:var(--fin-bg);color:var(--fin-ink);font-size:13px;font-weight:700;transition:all .16s ease}
+.fin-goal-selector button b{padding:3px 7px;border-radius:999px;background:var(--fin-soft);color:var(--fin-blue);font-size:11px}
+.fin-goal-selector button.is-active{border-color:transparent;background:linear-gradient(125deg,#1d6eff,#0ec9a4);color:#fff;box-shadow:0 8px 18px rgba(20,115,230,.24)}
+.fin-goal-selector button.is-active b{background:rgba(255,255,255,.22);color:#fff}
+
+.fin-goal-track-card{position:relative;overflow:hidden;isolation:isolate;border-radius:20px;padding:22px;color:#fff;background:linear-gradient(135deg,#0c224d,#164b9b 62%,#0a857a);box-shadow:0 16px 38px rgba(13,40,94,.26);display:grid;gap:16px}
+.fin-goal-track-card.is-finished{background:linear-gradient(135deg,#0c3558,#0c7a7e 55%,#12a87b)}
+.fin-goal-track-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.fin-goal-kicker{font-size:10px;font-weight:800;letter-spacing:.14em;color:#a8e5ff}
+.fin-goal-track-head h3{margin:4px 0 0;font-size:clamp(19px,3vw,25px);letter-spacing:-.03em;color:#fff}
+.fin-goal-pct-badge{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.24);font-size:13px;font-weight:800;color:#fff;white-space:nowrap}
+
+.fin-goal-stage{position:relative;height:126px;border-radius:16px;background:rgba(6,17,40,.34);border:1px solid rgba(255,255,255,.14);overflow:hidden;padding:0 14px}
+.fin-goal-sky-glow{position:absolute;inset:-40% auto auto 65%;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(82,237,184,.24),transparent 70%);pointer-events:none}
+.fin-goal-milestones{position:absolute;inset:0 18px 26px 18px;pointer-events:none}
+.fin-goal-mark{position:absolute;bottom:0;transform:translateX(-50%);display:grid;justify-items:center;gap:4px}
+.fin-goal-mark i{width:2px;height:10px;background:rgba(255,255,255,.28);border-radius:2px}
+.fin-goal-mark small{font-size:9px;font-weight:700;color:rgba(218,236,255,.65)}
+.fin-goal-mark.is-passed i{background:#52edb8;height:14px}
+.fin-goal-mark.is-passed small{color:#7af5ca}
+
+.fin-goal-runner-slot{position:absolute;bottom:22px;transform:translateX(-50%);display:grid;justify-items:center;gap:2px;transition:left .75s cubic-bezier(.22,1,.36,1);z-index:2}
+.fin-goal-runner-bubble{padding:3px 8px;border-radius:999px;background:#52edb8;color:#06282a;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+.fin-goal-runner{position:relative;display:grid;place-items:center;filter:drop-shadow(0 4px 8px rgba(0,0,0,.28))}
+.fin-goal-runner.is-running{animation:finRunBounce .48s ease-in-out infinite}
+.fin-goal-runner.is-celebrating{animation:finCelebrate .9s ease-in-out infinite}
+.fin-goal-runner.is-running .fin-runner-leg-a{transform-origin:31px 33px;animation:finRunLegA .48s ease-in-out infinite}
+.fin-goal-runner.is-running .fin-runner-leg-b{transform-origin:27px 33px;animation:finRunLegB .48s ease-in-out infinite}
+.fin-goal-runner.is-running .fin-runner-arm-a{transform-origin:33px 21px;animation:finRunArmA .48s ease-in-out infinite}
+.fin-goal-runner.is-running .fin-runner-arm-b{transform-origin:29px 21px;animation:finRunArmB .48s ease-in-out infinite}
+.fin-runner-wind{position:absolute;left:-14px;top:24px;width:16px;height:3px;border-radius:99px;background:rgba(166,229,255,.75);box-shadow:4px 8px 0 rgba(82,237,184,.55);animation:finWindStreak .55s linear infinite}
+.fin-goal-runner.is-celebrating .fin-runner-wind{display:none}
+
+.fin-goal-finish{position:absolute;right:14px;bottom:24px;display:grid;justify-items:center;gap:3px;z-index:1}
+.fin-goal-finish-flag{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#ffe082;animation:finFlagWave 2.2s ease-in-out infinite}
+.fin-goal-finish.is-reached .fin-goal-finish-flag{background:linear-gradient(135deg,#ffd166,#10b981);color:#08222a;border-color:#fff}
+.fin-goal-finish small{font-size:9px;font-weight:800;letter-spacing:.08em;color:#d6e9ff}
+
+.fin-goal-road{position:absolute;left:0;right:0;bottom:0;height:22px;background:rgba(7,18,44,.7);border-top:1px solid rgba(255,255,255,.15);display:flex;align-items:center}
+.fin-goal-road-fill{height:100%;background:linear-gradient(90deg,#2578ff,#52edb8);transition:width .75s cubic-bezier(.22,1,.36,1)}
+.fin-goal-road-dashes{position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 12px,transparent 12px 24px);height:2px;margin:auto;opacity:.55;pointer-events:none}
+.fin-goal-track-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:#cde4ff;font-weight:600}
+
+.fin-goals-empty-stage{display:grid;gap:14px}
+.fin-goals-empty-note{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:14px;border:1px dashed var(--fin-line);background:var(--fin-bg);color:var(--fin-ink)}
+.fin-goals-empty-note svg{color:var(--fin-blue);flex:none;margin-top:2px}
+.fin-goals-empty-note p{margin:4px 0 0;font-size:13px;color:var(--fin-muted)}
+
+.fin-goal-section{display:grid;gap:14px;padding-top:18px;border-top:1px solid var(--fin-line)}
+.fin-goal-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.fin-goal-section-head h3{margin:4px 0;font-size:19px;letter-spacing:-.02em}
+.fin-goal-section-head p{margin:0;color:var(--fin-muted);font-size:13px;max-width:560px}
+.fin-goal-card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.fin-goal-card-actions button{min-height:38px;padding:0 12px;font-size:12px}
+
+.fin-goal-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
+.fin-goal-stat{padding:16px;border:1px solid var(--fin-line);border-radius:16px;background:var(--fin-bg);display:grid;gap:5px;align-content:start}
+.fin-goal-stat>span{font-size:11px;font-weight:700;color:var(--fin-muted);text-transform:uppercase;letter-spacing:.05em}
+.fin-goal-stat>strong{font-size:clamp(18px,2.8vw,22px);letter-spacing:-.03em;color:var(--fin-ink);overflow-wrap:anywhere}
+.fin-goal-stat>small{font-size:12px;color:var(--fin-muted);line-height:1.45}
+.fin-goal-stat.is-done{border-color:#10b98166;background:linear-gradient(145deg,#10b98118,transparent),var(--fin-bg)}
+.fin-goal-stat.is-pace{border-color:#255ee844;background:linear-gradient(145deg,#255ee815,transparent),var(--fin-bg)}
+
+.fin-goal-projection-box{display:grid;gap:12px;padding:16px;border:1px solid var(--fin-line);border-radius:16px;background:var(--fin-bg)}
+.fin-goal-pace-row{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.fin-goal-pace-row>div{flex:1;min-width:220px}
+.fin-goal-pace-row strong{font-size:14px;display:block}
+.fin-goal-pace-row p{margin:4px 0 0;font-size:12px;color:var(--fin-muted);line-height:1.45}
+.fin-goal-pace-input{min-width:210px}
+.fin-goal-pace-field{display:flex;gap:6px;align-items:center}
+.fin-goal-pace-field input{min-height:40px!important}
+.fin-goal-pace-field button{min-height:40px;padding:0 12px;border:1px solid var(--fin-line);border-radius:8px;background:var(--fin-surface);color:var(--fin-blue);font-size:12px;font-weight:700}
+
+.fin-goal-deadline-alert{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.5}
+.fin-goal-deadline-alert svg{flex:none;margin-top:2px}
+.fin-goal-deadline-alert.is-on-track{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);color:#0c8763}
+.fin-goal-deadline-alert.is-behind{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);color:#a16207}
+.fin-app[data-theme=dark] .fin-goal-deadline-alert.is-on-track{color:#6ee7b7}
+.fin-app[data-theme=dark] .fin-goal-deadline-alert.is-behind{color:#fcd34d}
+
+.fin-goal-no-pockets{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px;border:1px dashed var(--fin-line);border-radius:16px;background:var(--fin-bg)}
+.fin-goal-no-pockets svg{color:var(--fin-blue);flex:none}
+.fin-goal-no-pockets>div{flex:1;min-width:200px}
+.fin-goal-no-pockets p{margin:4px 0 0;font-size:12px;color:var(--fin-muted)}
+
+.fin-goal-pockets-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.fin-goal-pocket-card{display:grid;gap:5px;text-align:left;padding:16px;border:1.5px solid var(--fin-line);border-radius:16px;background:var(--fin-bg);color:var(--fin-ink);transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.fin-goal-pocket-card:hover{border-color:var(--fin-blue);transform:translateY(-2px)}
+.fin-goal-pocket-card.is-linked{border-color:#10b981;background:linear-gradient(145deg,rgba(16,185,129,.12),rgba(29,110,255,.07)),var(--fin-bg);box-shadow:0 8px 22px rgba(16,185,129,.14)}
+.fin-goal-pocket-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.fin-goal-pocket-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--fin-soft);color:var(--fin-blue)}
+.fin-goal-pocket-card.is-linked .fin-goal-pocket-icon{background:linear-gradient(135deg,#1d6eff,#0ec9a4);color:#fff}
+.fin-goal-pocket-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;background:var(--fin-surface);border:1px solid var(--fin-line);color:var(--fin-muted)}
+.fin-goal-pocket-pill.is-linked{background:#10b981;border-color:transparent;color:#fff}
+.fin-goal-pocket-card strong{font-size:15px;overflow-wrap:anywhere}
+.fin-goal-pocket-card small{font-size:12px;color:var(--fin-muted)}
+.fin-goal-pocket-card b{font-size:18px;margin-top:4px;overflow-wrap:anywhere}
+.fin-goal-pocket-pace{font-style:normal;font-size:11px;font-weight:700;color:#0b9c76}
+.fin-app[data-theme=dark] .fin-goal-pocket-pace{color:#52edb8}
+.fin-goal-pocket-shared{font-style:normal;font-size:11px;color:var(--fin-muted)}
+
+.fin-goal-form{max-width:560px!important}
+.fin-hide-values .fin-goal-stage{opacity:.35}
+
+/* Mi patrimonio: cálculo total, activos vs pasivos y detalle de cuentas */
+.fin-wealth-wrap{display:grid;gap:20px;max-width:980px;margin-top:20px}
+.fin-wealth-hero{position:relative;overflow:hidden;isolation:isolate;border-radius:22px;padding:26px;color:#fff;background:linear-gradient(135deg,#0d285e,#1f56cf 65%,#0a9082);box-shadow:0 16px 38px rgba(17,56,138,.25);display:grid;gap:20px}
+.fin-wealth-hero:before{content:'';position:absolute;z-index:-1;right:-70px;top:-110px;width:280px;height:280px;border-radius:50%;border:1px solid rgba(255,255,255,.18);box-shadow:0 0 0 42px rgba(255,255,255,.05)}
+.fin-wealth-hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.fin-wealth-kicker{font-size:10px;font-weight:800;letter-spacing:.14em;color:#a8e5ff}
+.fin-wealth-hero-top h2{margin:4px 0 0;font-size:21px;letter-spacing:-.03em;color:#fff}
+.fin-wealth-refresh{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.26);background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:700}
+.fin-wealth-loading{margin:0;color:#dbeafe}
+.fin-wealth-total-row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.fin-wealth-total-row small{display:block;font-size:12px;color:#cfe2ff;margin-bottom:4px}
+.fin-wealth-total-row strong{display:block;font-size:clamp(30px,5vw,44px);letter-spacing:-.045em;line-height:1.05;color:#fff}
+.fin-wealth-status{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:700}
+.fin-wealth-status.is-positive{background:rgba(82,237,184,.22);color:#8bf7d2;border:1px solid rgba(82,237,184,.4)}
+.fin-wealth-status.is-negative{background:rgba(248,113,113,.22);color:#fecaca;border:1px solid rgba(248,113,113,.4)}
+.fin-wealth-status.is-neutral{background:rgba(255,255,255,.14);color:#e2e8f0;border:1px solid rgba(255,255,255,.24)}
+
+.fin-wealth-ratio-card{padding:15px 16px;border-radius:16px;background:rgba(7,20,48,.35);border:1px solid rgba(255,255,255,.18);display:grid;gap:10px}
+.fin-wealth-ratio-head{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#d6e8ff;font-weight:700}
+.fin-wealth-ratio-track{display:flex;height:11px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.16);gap:2px}
+.fin-wealth-ratio-track span{display:block;height:100%;transition:width .55s ease}
+.fin-wealth-ratio-track .is-assets{background:#52edb8}
+.fin-wealth-ratio-track .is-liabilities{background:#ff9aa5}
+.fin-wealth-ratio-legend{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:12px;color:#dbeafe}
+.fin-wealth-ratio-legend span{display:inline-flex;align-items:center;gap:7px}
+.fin-wealth-ratio-legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.fin-wealth-ratio-legend i.is-assets{background:#52edb8}
+.fin-wealth-ratio-legend i.is-liabilities{background:#ff9aa5}
+
+.fin-wealth-mini-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:16px;border-top:1px solid rgba(255,255,255,.18)}
+.fin-wealth-mini-grid span{display:block;font-size:11px;color:#c9dfff}
+.fin-wealth-mini-grid strong{display:block;margin-top:4px;font-size:15px;color:#fff;overflow-wrap:anywhere}
+
+.fin-wealth-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.fin-wealth-col{display:grid;gap:16px;align-content:start}
+.fin-wealth-col-head{display:flex;align-items:center;gap:12px}
+.fin-wealth-col-head>div:nth-child(2){flex:1;min-width:0}
+.fin-wealth-col-head h3{margin:3px 0 0;font-size:18px;letter-spacing:-.02em}
+.fin-wealth-col-sum{font-size:17px;white-space:nowrap}
+.fin-wealth-col-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none}
+.fin-wealth-col-icon.is-assets{background:rgba(16,185,129,.16);color:#0b9c76}
+.fin-wealth-col-icon.is-liabilities{background:rgba(225,75,92,.15);color:#c83c4d}
+.fin-app[data-theme=dark] .fin-wealth-col-icon.is-assets{color:#6ee7b7}
+.fin-app[data-theme=dark] .fin-wealth-col-icon.is-liabilities{color:#fda4af}
+
+.fin-wealth-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.fin-wealth-list li{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--fin-line);border-radius:14px;background:var(--fin-bg)}
+.fin-wealth-list li>div{flex:1;min-width:0}
+.fin-wealth-list strong{display:block;font-size:13px;color:var(--fin-ink)}
+.fin-wealth-list small{display:block;font-size:12px;color:var(--fin-muted)}
+.fin-wealth-list b{font-size:14px;white-space:nowrap}
+.fin-wealth-row-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--fin-soft);color:var(--fin-blue)}
+.fin-wealth-row-icon.is-warn{background:rgba(225,75,92,.14);color:#c83c4d}
+.fin-app[data-theme=dark] .fin-wealth-row-icon.is-warn{color:#fda4af}
+
+.fin-wealth-details{border-top:1px solid var(--fin-line);padding-top:10px}
+.fin-wealth-details summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--fin-blue);padding:4px 0}
+.fin-wealth-details ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.fin-wealth-details li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--fin-bg);font-size:13px}
+.fin-wealth-details li small{display:block;font-size:11px;color:var(--fin-muted)}
+
+.fin-wealth-links{display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}
+.fin-wealth-links button{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 12px;border:1px solid var(--fin-line);border-radius:10px;background:var(--fin-bg);color:var(--fin-blue);font-size:12px;font-weight:700}
+.fin-wealth-links button:hover{border-color:var(--fin-blue)}
+.fin-wealth-footnote{margin:0;color:var(--fin-muted);font-size:12px;line-height:1.55}
+.fin-hide-values .fin-wealth-ratio-track{visibility:hidden}
+
+@media(max-width:760px){
+ .fin-wealth-columns{grid-template-columns:1fr}
+ .fin-wealth-mini-grid{grid-template-columns:1fr}
+ .fin-goal-track-card,.fin-wealth-hero{padding:18px}
+ .fin-goal-form .fin-two{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+ .fin-goal-runner.is-running,.fin-goal-runner.is-celebrating,.fin-goal-runner.is-running .fin-runner-leg-a,.fin-goal-runner.is-running .fin-runner-leg-b,.fin-goal-runner.is-running .fin-runner-arm-a,.fin-goal-runner.is-running .fin-runner-arm-b,.fin-runner-wind,.fin-goal-finish-flag{animation:none}
+ .fin-goal-runner-slot,.fin-goal-road-fill,.fin-wealth-ratio-track span{transition:none}
+}

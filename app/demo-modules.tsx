@@ -20,18 +20,18 @@ export const sections = [
 export const existingModules = ["Inicio","Movimientos","Cuentas","Presupuestos","Deudas","Ahorros","Informes","Calendario","Asistente","Configuración"];
 export const sectionFor = (active:string) => sections.find(section => section.items.includes(active));
 const displayName = (name:string) => ({"Mi dinero":"Resumen","Organización financiera":"Resumen","Mi crecimiento":"Resumen","Mi cuenta":"Resumen","Clientes y proveedores":"Contactos","Ahorros":"Sueños y metas","Deudas":"Deudas y préstamos","Recordatorios":"Compromisos"} as Record<string,string>)[name] || name;
-export function DemoNavigation({active,onNavigate}:{active:string;onNavigate:(name:string)=>void}) {
+export function DemoNavigation({active,onNavigate,privateMode=false}:{active:string;onNavigate:(name:string)=>void;privateMode?:boolean}) {
   const selected=sectionFor(active)?.title;
-  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.map(({title,icon:Icon,items})=><button type="button" title={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(title==="Mi dinero"?"Movimientos":title==="Organización financiera"?"Cuentas por cobrar":items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
+  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.map(({title,icon:Icon,items})=><button type="button" title={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(title==="Mi dinero"?"Movimientos":title==="Organización financiera"?"Cuentas por cobrar":(privateMode&&title==="Mi crecimiento")?"Ahorros":items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
 }
-export function SectionNavigation({active,onNavigate,priorities=[],profile}:{active:string;onNavigate:(name:string)=>void;priorities?:string[];profile?:string}) {
+export function SectionNavigation({active,onNavigate,priorities=[],profile,privateMode=false}:{active:string;onNavigate:(name:string)=>void;priorities?:string[];profile?:string;privateMode?:boolean}) {
   const section=sectionFor(active); if(!section || section.items.length<2)return null;
-  const hidden=section.title==="Mi dinero"?["Mi dinero","Ingresos","Gastos","Transferencias"]:section.title==="Organización financiera"?["Organización financiera"]:[];
+  const hidden=section.title==="Mi dinero"?["Mi dinero","Ingresos","Gastos","Transferencias"]:section.title==="Organización financiera"?["Organización financiera"]:(privateMode&&section.title==="Mi crecimiento")?["Mi crecimiento","Metas de ventas","Mi futuro financiero"]:[];
   const items=section.items.filter(item=>!hidden.includes(item));
   const pension=profile==='Pensionado'&&section.title==='Organización financiera';
   const secondary=['Cuentas por cobrar','Cuentas por pagar'];
-  const ordered=section.title==="Mi dinero"?["Movimientos","Cuentas","Clientes y proveedores"]:[items[0],...prioritize(items.slice(1),pension?['Presupuestos','Recordatorios','Deudas',...priorities]:priorities,item=>item)];
-  const tab=(item:string)=><button type="button" key={item} aria-current={active===item || (item==="Movimientos"&&hidden.includes(active))?"page":undefined} onClick={()=>onNavigate(item)}>{displayName(item)}</button>;
+  const ordered=section.title==="Mi dinero"?["Movimientos","Cuentas","Clientes y proveedores"]:(privateMode&&section.title==="Mi crecimiento")?["Ahorros","Mi patrimonio"]:[items[0],...prioritize(items.slice(1),pension?['Presupuestos','Recordatorios','Deudas',...priorities]:priorities,item=>item)];
+  const tab=(item:string)=><button type="button" key={item} aria-current={active===item || (item==="Movimientos"&&hidden.includes(active)) || (privateMode&&item==="Ahorros"&&active==="Mi crecimiento")?"page":undefined} onClick={()=>onNavigate(item)}>{displayName(item)}</button>;
   return <nav className="f23-tabs" aria-label={`Secciones de ${section.title}`}>{ordered.filter(item=>!pension||!secondary.includes(item)||item===active).map(tab)}{pension&&<details className="profile-more"><summary>Más opciones</summary><div>{ordered.filter(item=>secondary.includes(item)&&item!==active).map(tab)}</div></details>}</nav>;
 }
 export function SectionOverview({active,onNavigate,balance,income,expenses,reserved,debts,receivable,payable,priorities=[],profile}:{active:string;onNavigate:(name:string)=>void;balance:number;income:number;expenses:number;reserved:number;debts:number;receivable:number;payable:number;priorities?:string[];profile?:string}) {
