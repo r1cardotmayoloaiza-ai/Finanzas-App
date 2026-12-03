@@ -11,13 +11,14 @@ type Option={id:string;name:string};
 const labels:Record<string,string>={income:'Ingreso',expense:'Gasto',transfer:'Transferencia',opening:'Saldo inicial',adjustment_in:'Ajuste positivo',adjustment_out:'Ajuste negativo',loan_received:'Préstamo recibido',loan_given:'Dinero prestado',loan_repayment:'Cobro de préstamo',debt_payment:'Abono a deuda',reversal:'Reversión',card_purchase:'Compra con tarjeta',card_payment:'Pago de tarjeta'};
 const money=new Intl.NumberFormat(appConfig.locale,{style:'currency',currency:appConfig.currency,maximumFractionDigits:0});
 const pageSize=20;
+function displayDate(value:string){const parts=value.split('-');return parts.length===3?`${parts[2]}/${parts[1]}/${parts[0]}`:value;}
 
 export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
  const client=useMemo(()=>createBrowserClient(url,publicKey),[url,publicKey]);
  const [page,setPage]=useState(0),[kind,setKind]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[query,setQuery]=useState(''),[search,setSearch]=useState('');
  const [account,setAccount]=useState(''),[category,setCategory]=useState(''),[contact,setContact]=useState(''),[status,setStatus]=useState('');
  const [accounts,setAccounts]=useState<Option[]>([]),[categories,setCategories]=useState<Option[]>([]),[contacts,setContacts]=useState<Option[]>([]),[advanced,setAdvanced]=useState(false);
- const [rows,setRows]=useState<Movement[]>([]),[rowAmounts,setRowAmounts]=useState<Record<string,number>>({}),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [rows,setRows]=useState<Movement[]>([]),[rowAmounts,setRowAmounts]=useState<Record<string,number>>({}),[rowAccounts,setRowAccounts]=useState<Record<string,string[]>>({}),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [selected,setSelected]=useState<string|null>(null),[entries,setEntries]=useState<Entry[]|null>(null),[names,setNames]=useState<Record<string,string>>({});
  const [related,setRelated]=useState<{description:string;occurred_on:string}|null>(null);
  const request=useRef(0),detailRequest=useRef(0);
@@ -51,13 +52,16 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
   }
 
   const amountsMap: Record<string, number> = {};
+  const accountMap: Record<string, string[]> = {};
+  const accountNames=new Map((ac.data||[]).map(a=>[a.id,a.name]));
   if (nextRows.length > 0) {
     const ids = nextRows.map((r) => r.id);
-    const ent = await db.from('entries').select('operation_id,amount_cop').in('operation_id', ids);
+    const ent = await db.from('entries').select('operation_id,account_id,amount_cop').in('operation_id', ids);
     if (version !== request.current) return;
     if (!ent.error && ent.data) {
       for (const row of nextRows) {
-        const list = (ent.data as { operation_id: string; amount_cop: number }[]).filter((e) => e.operation_id === row.id);
+        const list = (ent.data as { operation_id: string; account_id: string; amount_cop: number }[]).filter((e) => e.operation_id === row.id);
+        accountMap[row.id]=[...new Set(list.map(e=>accountNames.get(e.account_id)||'Cuenta no disponible'))];
         if (row.kind === 'transfer' || row.kind === 'card_payment') {
           amountsMap[row.id] = list.reduce((max, e) => Math.max(max, Math.abs(Number(e.amount_cop))), 0);
         } else {
@@ -66,7 +70,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
       }
     }
   }
-  setRows(nextRows);setRowAmounts(amountsMap);setMore(hasMore);setLoading(false);
+  setRows(nextRows);setRowAmounts(amountsMap);setRowAccounts(accountMap);setMore(hasMore);setLoading(false);
  },[client,page,kind,start,end,search,account,category,contact,status]);
  useEffect(()=>{void load();const refresh=()=>void load();window.addEventListener('finanza:refresh',refresh);return()=>{++request.current;++detailRequest.current;window.removeEventListener('finanza:refresh',refresh)}},[load]);
  async function showDetail(row:Movement){
@@ -131,21 +135,23 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
      {rows.map(row=>{
       const amt=rowAmounts[row.id];
       const hasAmt=typeof amt==='number'&&!Number.isNaN(amt);
-      const isPositive=row.kind==='income'||row.kind==='loan_repayment'||row.kind==='adjustment_in'||(hasAmt&&amt>0);
+      const tone=row.kind==='income'?'income':row.kind==='expense'?'expense':'neutral';
+      const accountLabel=rowAccounts[row.id]?.join(' · ')||'Cuenta no disponible';
       return <Fragment key={row.id}>
        <tr className={selected===row.id?'is-expanded':''}>
-        <td data-label="Fecha" className="fin-table-date">{row.occurred_on}</td>
+        <td data-label="Fecha" className="fin-table-date"><time dateTime={row.occurred_on}>{displayDate(row.occurred_on)}</time></td>
         <td data-label="Concepto">
          <div className="fin-table-concept">
-          <span className={`fin-table-dot ${isPositive?'is-in':'is-out'}`}>{isPositive?<ArrowDownLeft size={14}/>:<ArrowUpRight size={14}/>}</span>
+          <span className={`fin-table-dot is-${tone}`}>{tone==='income'?<ArrowDownLeft size={14}/>:<ArrowUpRight size={14}/>}</span>
           <div>
            <strong>{row.description}</strong>
+           <small className="fin-movement-account">{accountLabel}</small>
            {row.reverses_id&&<small className="fin-muted">Reversión</small>}
           </div>
          </div>
         </td>
-        <td data-label="Tipo"><span className="fin-tag">{labels[row.kind]||row.kind}</span></td>
-        <td data-label="Valor" className={`is-right fin-money ${isPositive?'fin-amt-in':'fin-amt-out'}`}>{hasAmt?`${amt>0?'+':''}${money.format(amt)}`:'—'}</td>
+        <td data-label="Tipo"><span className={`fin-tag is-${tone}`}>{labels[row.kind]||row.kind}</span></td>
+        <td data-label="Valor" className={`is-right fin-money ${tone==='income'?'fin-amt-in':tone==='expense'?'fin-amt-expense':'fin-amt-out'}`}>{hasAmt?`${amt>0?'+':''}${money.format(amt)}`:'—'}</td>
         <td data-label="Detalle" className="is-right">
          <button type="button" className="fin-detail-btn" aria-expanded={selected===row.id} onClick={()=>void showDetail(row)}>
           {selected===row.id?'Ocultar':'Ver detalle'}
@@ -155,7 +161,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
        {selected===row.id&&<tr className="fin-table-detail-row"><td colSpan={5}>
         {entries===null?<small>Cargando detalle…</small>:<div className="fin-detail-pills">
          {entries.map(entry=><span key={entry.id}>{names[entry.account_id]||'Cuenta'}: <b className="fin-money">{money.format(Number(entry.amount_cop))}</b></span>)}
-         {related&&<span>{row.reverses_id?'Operación original':'Revertida por'}: <b>{related.description} · {related.occurred_on}</b></span>}
+         {related&&<span>{row.reverses_id?'Operación original':'Revertida por'}: <b>{related.description} · {displayDate(related.occurred_on)}</b></span>}
         </div>}
        </td></tr>}
       </Fragment>;
