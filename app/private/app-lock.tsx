@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Fingerprint, Grid3x3, KeyRound, Lock, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, Delete, Fingerprint, Grid3x3, KeyRound, Lock, ShieldCheck, Trash2, UserRound } from "lucide-react";
 
 type LockConfig = {
   enabled: boolean;
@@ -179,23 +179,28 @@ function PatternPad({
 export function AppLockGate({
   locked,
   config,
+  displayName,
   onUnlock,
   logout,
 }: {
   locked: boolean;
   config: LockConfig | null;
+  displayName?: string;
   onUnlock: () => void;
   logout: () => Promise<void>;
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pin, setPin] = useState("");
+  const [inputOpen, setInputOpen] = useState(false);
   const verifyingPin = useRef(false);
 
-  const tryBiometric = useCallback(async () => {
+  const firstName = (displayName || "").trim().split(/\s+/)[0] || "";
+
+  const tryBiometric = useCallback(async (silent = false) => {
     if (!config?.biometricId || typeof PublicKeyCredential === "undefined" || !navigator.credentials) return;
     setBusy(true);
-    setError("");
+    if (!silent) setError("");
     try {
       const cred = await navigator.credentials.get({
         publicKey: {
@@ -206,20 +211,73 @@ export function AppLockGate({
         },
       });
       if (cred) onUnlock();
-      else setError("No se pudo verificar el desbloqueo del dispositivo.");
+      else if (!silent) setError("No se pudo verificar el desbloqueo del dispositivo.");
     } catch {
-      setError("Usa tu PIN o patrón, o vuelve a intentar con el dispositivo.");
+      if (!silent) setError("No se completó la huella. Usa tu PIN o patrón, o intenta de nuevo.");
     } finally {
       setBusy(false);
     }
   }, [config?.biometricId, onUnlock]);
 
   useEffect(() => {
-    if (locked && config?.biometricId) {
-      const id = window.setTimeout(() => void tryBiometric(), 250);
+    if (!locked) {
+      setInputOpen(false);
+      setPin("");
+      setError("");
+      return;
+    }
+    if (config?.biometricId) {
+      const id = window.setTimeout(() => void tryBiometric(true), 250);
       return () => window.clearTimeout(id);
     }
   }, [locked, config?.biometricId, tryBiometric]);
+
+  const verifyPin = useCallback(async (value: string) => {
+    if (!config || !/^\d{6}$/.test(value) || verifyingPin.current) return;
+    verifyingPin.current = true;
+    setBusy(true);
+    try {
+      if (await hashPin(config.salt, value) === config.patternHash) { setPin(""); setError(""); onUnlock(); }
+      else { setPin(""); setError("PIN incorrecto. Inténtalo de nuevo."); }
+    } catch { setPin(""); setError("No se pudo validar el PIN. Inténtalo de nuevo."); }
+    finally { verifyingPin.current = false; setBusy(false); }
+  }, [config, onUnlock]);
+
+  const appendDigit = useCallback((digit: string) => {
+    if (busy) return;
+    setError("");
+    setPin((prev) => {
+      if (prev.length >= 6) return prev;
+      const next = prev + digit;
+      if (next.length === 6) void verifyPin(next);
+      return next;
+    });
+  }, [busy, verifyPin]);
+
+  const popDigit = useCallback(() => {
+    if (busy) return;
+    setError("");
+    setPin((prev) => prev.slice(0, -1));
+  }, [busy]);
+
+  useEffect(() => {
+    if (!locked || !inputOpen || config?.method !== "pin") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        appendDigit(e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        popDigit();
+      } else if (e.key === "Escape") {
+        setInputOpen(false);
+        setPin("");
+        setError("");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [locked, inputOpen, config?.method, appendDigit, popDigit]);
 
   if (!locked || !config?.enabled) return null;
 
@@ -236,46 +294,159 @@ export function AppLockGate({
       setError("Patrón incorrecto. Inténtalo de nuevo.");
     }
   };
-  const verifyPin = async (value: string) => {
-    if (!/^\d{6}$/.test(value) || verifyingPin.current) return;
-    verifyingPin.current = true;
-    setBusy(true);
-    try {
-      if (await hashPin(config.salt, value) === config.patternHash) { setPin(""); setError(""); onUnlock(); }
-      else { setPin(""); setError("PIN incorrecto. Inténtalo de nuevo."); }
-    } catch { setPin(""); setError("No se pudo validar el PIN. Inténtalo de nuevo."); }
-    finally { verifyingPin.current = false; setBusy(false); }
-  };
+
+  const isPin = config.method === "pin";
 
   return (
-    <div className="fin-lock-overlay" role="dialog" aria-modal="true" aria-labelledby="fin-lock-title">
-      <div className="fin-lock-card">
-        <img src="/finanza-isotipo.png" alt="FINANZA" width={54} height={54} className="fin-lock-logo" />
-        <span className="fin-eyebrow">ACCESO RÁPIDO</span>
-        <h2 id="fin-lock-title">Desbloquea FINANZA</h2>
-        <p>{config.method === "pin" ? "Ingresa tu PIN de 6 dígitos para continuar." : "Dibuja tu patrón para continuar."}</p>
+    <div className="fin-lock-overlay fin-lock-lulo" role="dialog" aria-modal="true" aria-labelledby="fin-lock-title">
+      <video
+        className="fin-lock-video"
+        src="/finanza-access-bg.mp4"
+        poster="/finanza-access-poster.jpg"
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+      />
+      <div className="fin-lock-scrim" aria-hidden="true" />
 
-        {config.method === "pin" ? <form className="fin-lock-pin" onSubmit={e => { e.preventDefault(); void verifyPin(pin); }}><label htmlFor="fin-unlock-pin">Tu PIN</label><input id="fin-unlock-pin" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} value={pin} disabled={busy} onChange={e=>{const value=e.target.value.replace(/\D/g, "").slice(0,6);setPin(value);setError("");if(value.length===6)void verifyPin(value);}} required /><span className="fin-lock-hint" aria-live="polite">{busy ? "Verificando…" : "Se abrirá automáticamente al completar tu PIN."}</span></form> : <PatternPad onComplete={(p) => void verifyPattern(p)} error={Boolean(error)} disabled={busy} />}
+      <div className="fin-lock-stage">
+        <header className="fin-lock-hero">
+          <div className="fin-lock-brand">
+            <img src="/finanza-isotipo.png" alt="" width={42} height={42} className="fin-lock-logo" />
+            <span>FINANZA</span>
+          </div>
+          <h2 id="fin-lock-title">{firstName ? `¡Hola, ${firstName}!` : "¡Hola de nuevo!"}</h2>
+          <p className="fin-lock-tagline">Tu dinero, claro y seguro en un solo lugar.</p>
+        </header>
 
-        {error && (
-          <p className="fin-lock-error" role="alert">
-            {error}
-          </p>
+        {!inputOpen ? (
+          <div className="fin-lock-menu">
+            <button
+              type="button"
+              className={`fin-lock-btn-glass ${!config.biometricId ? "is-primary-only" : ""}`}
+              disabled={busy}
+              onClick={() => {
+                setError("");
+                setPin("");
+                setInputOpen(true);
+              }}
+            >
+              {isPin ? <KeyRound size={18} /> : <Grid3x3 size={18} />}
+              <span>{isPin ? "Entrar con PIN" : "Entrar con patrón"}</span>
+            </button>
+
+            {config.biometricId && (
+              <button
+                type="button"
+                className="fin-lock-btn-bio"
+                disabled={busy}
+                onClick={() => void tryBiometric(false)}
+              >
+                <span>{busy ? "Verificando…" : "Entrar con huella"}</span>
+                <Fingerprint size={21} />
+              </button>
+            )}
+
+            {error && (
+              <p className="fin-lock-error fin-lock-error-pill" role="alert">
+                {error}
+              </p>
+            )}
+
+            <form action={logout} className="fin-lock-other-form">
+              <button type="submit" className="fin-lock-other">
+                <UserRound size={15} />
+                <span>Entrar con otro usuario</span>
+              </button>
+            </form>
+          </div>
+        ) : (
+          <div className="fin-lock-pad-sheet">
+            <div className="fin-lock-pad-head">
+              <button
+                type="button"
+                className="fin-lock-back"
+                disabled={busy}
+                onClick={() => {
+                  setInputOpen(false);
+                  setPin("");
+                  setError("");
+                }}
+              >
+                <ArrowLeft size={16} />
+                <span>Volver</span>
+              </button>
+              <strong>{isPin ? "Ingresa tu PIN" : "Dibuja tu patrón"}</strong>
+              <span className="fin-lock-pad-spacer" />
+            </div>
+
+            {isPin ? (
+              <div className="fin-lock-keypad-wrap">
+                <div className={`fin-pin-dots ${error ? "is-error" : ""}`} aria-label={`PIN: ${pin.length} de 6 dígitos`}>
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <span key={i} className={i < pin.length ? "is-filled" : ""} />
+                  ))}
+                </div>
+                <span className="fin-lock-hint" aria-live="polite">
+                  {busy ? "Verificando PIN…" : "Se abrirá automáticamente al completar 6 dígitos"}
+                </span>
+
+                <div className="fin-numpad" role="group" aria-label="Teclado numérico de PIN">
+                  {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+                    <button key={d} type="button" disabled={busy} onClick={() => appendDigit(d)}>
+                      {d}
+                    </button>
+                  ))}
+                  {config.biometricId ? (
+                    <button
+                      type="button"
+                      className="is-util"
+                      disabled={busy}
+                      aria-label="Usar huella"
+                      onClick={() => void tryBiometric(false)}
+                    >
+                      <Fingerprint size={20} />
+                    </button>
+                  ) : (
+                    <span aria-hidden="true" />
+                  )}
+                  <button type="button" disabled={busy} onClick={() => appendDigit("0")}>
+                    0
+                  </button>
+                  <button
+                    type="button"
+                    className="is-util"
+                    disabled={busy || pin.length === 0}
+                    aria-label="Borrar último dígito"
+                    onClick={popDigit}
+                  >
+                    <Delete size={20} />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="fin-lock-pattern-wrap">
+                <PatternPad onComplete={(p) => void verifyPattern(p)} error={Boolean(error)} disabled={busy} />
+              </div>
+            )}
+
+            {error && (
+              <p className="fin-lock-error" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
         )}
 
-        <div className="fin-lock-actions">
-          {config.biometricId && (
-            <button type="button" className="fin-primary" disabled={busy} onClick={() => void tryBiometric()}>
-              <Fingerprint size={18} />
-              <span>{busy ? "Verificando…" : "Usar huella o desbloqueo del dispositivo"}</span>
-            </button>
-          )}
-          <form action={logout}>
-            <button type="submit" className="fin-lock-signout">
-              Usar otra cuenta
-            </button>
-          </form>
-        </div>
+        <footer className="fin-lock-foot">
+          <span className="fin-lock-shield">
+            <ShieldCheck size={14} />
+            <span>Acceso protegido en este dispositivo</span>
+          </span>
+        </footer>
       </div>
     </div>
   );

@@ -674,3 +674,56 @@
 .fin-bank-img,.fin-bank-svg{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .fin-account-detail-title{display:flex;align-items:center;gap:12px;min-width:0}
 .fin-account-detail-title .fin-account-tile-icon{flex:none}
+
+/* Pantalla de acceso rápido estilo Lulo con video de fondo */
+.fin-lock-overlay.fin-lock-lulo{padding:0;overflow:auto;place-items:stretch;background:#071226}
+.fin-lock-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0}
+.fin-lock-scrim{position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(6,15,36,.62) 0%,rgba(7,20,44,.40) 42%,rgba(5,12,28,.88) 100%)}
+.fin-lock-stage{position:relative;z-index:2;width:min(100%,410px);margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:max(46px,env(safe-area-inset-top) + 26px) 24px max(24px,env(safe-area-inset-bottom) + 12px);text-align:center;gap:24px;animation:finFadeIn .3s ease-out both}
+.fin-lock-hero{display:grid;justify-items:center;gap:10px;margin-top:8px}
+.fin-lock-brand{display:inline-flex;align-items:center;gap:10px;padding:7px 14px 7px 9px;border-radius:999px;background:rgba(9,20,44,.46);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.fin-lock-brand span{font-size:15px;font-weight:850;letter-spacing:.18em;color:#fff}
+.fin-lock-hero h2{margin:6px 0 0;font-size:clamp(28px,7vw,36px);font-weight:800;letter-spacing:-.035em;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.45)}
+.fin-lock-tagline{margin:0;font-size:13px;color:rgba(229,239,255,.86);text-shadow:0 2px 10px rgba(0,0,0,.45)}
+
+.fin-lock-menu{width:100%;display:grid;gap:13px;margin:auto 0;animation:finPopIn .28s cubic-bezier(.22,1,.36,1) both}
+.fin-lock-btn-glass,.fin-lock-btn-bio{width:100%;min-height:54px;padding:0 20px;border-radius:16px;font-size:16px;font-weight:750;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:transform .14s ease,box-shadow .18s ease,background-color .18s ease}
+.fin-lock-btn-glass{border:1px solid rgba(255,255,255,.22);background:rgba(82,108,148,.58);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;box-shadow:0 10px 26px rgba(3,10,24,.28)}
+.fin-lock-btn-glass:hover{background:rgba(96,125,168,.72)}
+.fin-lock-btn-glass.is-primary-only{border-color:transparent;background:linear-gradient(135deg,#2ef0a3,#11c896);color:#042426;box-shadow:0 12px 28px rgba(17,200,150,.36)}
+.fin-lock-btn-bio{border:0;background:linear-gradient(135deg,#34f2a6 0%,#12c997 100%);color:#052427;box-shadow:0 12px 30px rgba(18,201,151,.38)}
+.fin-lock-btn-bio:hover{box-shadow:0 14px 34px rgba(46,242,166,.46)}
+.fin-lock-btn-glass:active,.fin-lock-btn-bio:active{transform:scale(.97)}
+
+.fin-lock-other-form{display:flex;justify-content:center;margin-top:4px}
+.fin-lock-other{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 14px;border:0;background:transparent;color:#ffffff;font-size:14px;font-weight:700;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+.fin-lock-other:hover{text-decoration:underline;text-underline-offset:4px}
+.fin-lock-error-pill{padding:9px 14px;border-radius:12px;background:rgba(220,38,38,.22);border:1px solid rgba(248,113,113,.45);color:#fecaca!important;backdrop-filter:blur(8px)}
+
+.fin-lock-pad-sheet{width:100%;display:grid;gap:14px;padding:18px 16px 20px;border-radius:24px;background:rgba(9,20,44,.78);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 22px 54px rgba(2,8,22,.56);animation:finSheetUp .24s cubic-bezier(.22,1,.36,1) both}
+.fin-lock-pad-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.fin-lock-pad-head strong{font-size:16px;color:#fff}
+.fin-lock-back{justify-self:start;display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 8px;border:0;background:transparent;color:#9cc2ff;font-size:13px;font-weight:700}
+.fin-lock-pad-spacer{justify-self:end}
+
+.fin-lock-keypad-wrap{display:grid;justify-items:center;gap:12px}
+.fin-pin-dots{display:flex;gap:12px;justify-content:center;padding:6px 0}
+.fin-pin-dots span{width:14px;height:14px;border-radius:50%;border:2px solid rgba(190,215,255,.45);background:transparent;transition:transform .14s ease,background-color .14s ease,border-color .14s ease}
+.fin-pin-dots span.is-filled{background:#2ee59d;border-color:#2ee59d;transform:scale(1.16);box-shadow:0 0 12px rgba(46,229,157,.45)}
+.fin-pin-dots.is-error span{border-color:#f87171}
+
+.fin-numpad{width:100%;max-width:290px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px}
+.fin-numpad button{height:56px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.10);color:#fff;font-size:22px;font-weight:700;display:grid;place-items:center;transition:transform .1s ease,background-color .14s ease}
+.fin-numpad button:hover{background:rgba(255,255,255,.18)}
+.fin-numpad button:active{transform:scale(.93);background:rgba(46,229,157,.28)}
+.fin-numpad button.is-util{background:rgba(255,255,255,.05);color:#cbdcf7}
+.fin-lock-pattern-wrap{display:grid;place-items:center;padding:4px 0}
+
+.fin-lock-foot{padding-top:4px}
+.fin-lock-shield{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(9,20,44,.52);border:1px solid rgba(255,255,255,.14);font-size:11px;font-weight:600;color:rgba(220,234,255,.85)}
+
+@media(prefers-reduced-motion:reduce){
+ .fin-lock-video{display:none}
+ .fin-lock-lulo{background:linear-gradient(160deg,#091936,#0c2e5e 55%,#096a60)}
+ .fin-lock-stage,.fin-lock-menu,.fin-lock-pad-sheet{animation:none}
+}
