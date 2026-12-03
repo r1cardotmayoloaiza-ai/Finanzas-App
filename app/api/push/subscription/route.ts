@@ -28,5 +28,10 @@ export async function DELETE(request:Request){
 export async function PUT(request:Request){
  if(!sameOrigin(request))return Response.json({error:'No autorizado'},{status:403});
  const user=await owner();if(!user)return Response.json({error:'Inicia sesión'},{status:401});
- try{const {endpoint}=await request.json();if(typeof endpoint!=='string'||!allowedPushEndpoint(endpoint))return Response.json({error:'Datos inválidos'},{status:400});const result=await pushServer().from('push_subscriptions').select('id').eq('endpoint',endpoint).eq('owner_id',user).maybeSingle();if(result.error)throw result.error;return Response.json({active:Boolean(result.data)},{headers:{'Cache-Control':'no-store'}});}catch{return Response.json({error:'No fue posible consultar los avisos.'},{status:503});}
+ try{const {endpoint}=await request.json();if(typeof endpoint!=='string'||!allowedPushEndpoint(endpoint))return Response.json({error:'Datos inválidos'},{status:400});const result=await pushServer().from('push_subscriptions').select('id,daily_reminders').eq('endpoint',endpoint).eq('owner_id',user).maybeSingle();if(result.error)throw result.error;return Response.json({active:Boolean(result.data),daily:result.data?.daily_reminders===true},{headers:{'Cache-Control':'no-store'}});}catch{return Response.json({error:'No fue posible consultar los avisos.'},{status:503});}
+}
+export async function PATCH(request:Request){
+ if(!sameOrigin(request))return Response.json({error:'No autorizado'},{status:403});
+ const user=await owner();if(!user)return Response.json({error:'Inicia sesión'},{status:401});
+ try{const {endpoint,daily}=await request.json();if(typeof endpoint!=='string'||!allowedPushEndpoint(endpoint)||typeof daily!=='boolean')return Response.json({error:'Datos inválidos'},{status:400});const result=await pushServer().from('push_subscriptions').update({daily_reminders:daily}).eq('endpoint',endpoint).eq('owner_id',user).select('id').maybeSingle();if(result.error)throw result.error;if(!result.data)return Response.json({error:'Activa primero las notificaciones en este dispositivo.'},{status:404});return Response.json({ok:true});}catch{return Response.json({error:'No fue posible actualizar los avisos diarios.'},{status:503});}
 }
