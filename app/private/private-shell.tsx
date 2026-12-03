@@ -38,6 +38,7 @@ export function PrivateShell({dashboard,operations,logout,url,publicKey,producti
  const [modalAccountId,setModalAccountId]=useState('');
  const [openDebtId,setOpenDebtId]=useState('');
  useEffect(()=>{const handler=(event:Event)=>{const id=(event as CustomEvent<string>).detail;if(typeof id!=='string'||!id)return;setOpenDebtId(id);setActive('Deudas');setMenu(false);window.scrollTo({top:0,behavior:'auto'})};window.addEventListener('finanza:open-debt',handler);return()=>window.removeEventListener('finanza:open-debt',handler)},[]);
+ useEffect(()=>{const handler=()=>{setActive('Cuentas');setMenu(false);setQuick(false);window.scrollTo({top:0,behavior:'auto'})};window.addEventListener('finanza:open-accounts',handler);return()=>window.removeEventListener('finanza:open-accounts',handler)},[]);
  const [lockConfig,setLockConfig]=useState<ReturnType<typeof readLockConfig>>(null);
  const [locked,setLocked]=useState(false);
  const [lockReady,setLockReady]=useState(false);
