@@ -434,3 +434,14 @@
 .fin-debt-progress-caption{color:var(--fin-muted);font-size:11px;line-height:1.4}
 .fin-debt-card .fin-debt-next{align-items:flex-start;padding-top:15px}
 .fin-debt-next>span{display:grid;gap:4px}.fin-debt-next small{color:var(--fin-muted);font-size:11px;font-weight:500}
+
+/* Paneles con acentos y acceso reconocible al detalle. */
+.fin-dashboard-debts>summary .fin-debt-toggle{display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:0 0 12px;background:transparent;color:var(--fin-blue);font-size:12px}
+.fin-dashboard-debts>summary .fin-debt-toggle span{padding:0;background:transparent;color:inherit;font-size:inherit}
+.fin-debt-toggle-open{display:none}.fin-dashboard-debts[open] .fin-debt-toggle-closed{display:none}.fin-dashboard-debts[open] .fin-debt-toggle-open{display:inline}
+.fin-dashboard-debts[open] .fin-debt-toggle svg{transform:rotate(180deg)}
+.fin-dashboard .fin-flow-card{background:radial-gradient(circle at 100% 0%,#266ce429,transparent 48%),var(--fin-surface)}
+.fin-dashboard .fin-chart-card:not(.fin-flow-card){background:radial-gradient(circle at 100% 0%,#12b99b23,transparent 48%),var(--fin-surface)}
+.fin-dashboard .fin-obligations{background:radial-gradient(circle at 100% 0%,#8d70e51e,transparent 48%),var(--fin-surface)}
+.fin-dashboard .fin-accounts-banner{background:radial-gradient(circle at 100% 0%,#15af9521,transparent 48%),var(--fin-surface)}
+.fin-calendar-debt-group{gap:12px}.fin-calendar-debt-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:var(--fin-soft);color:var(--fin-blue)}
