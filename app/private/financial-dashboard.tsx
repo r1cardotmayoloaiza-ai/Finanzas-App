@@ -12,7 +12,7 @@ type Account = { id: string; name: string; kind: string };
 type Entry = { operation_id: string; account_id: string; amount_cop: number };
 type Obligation = {id:string;kind:'payable'|'receivable';description:string};
 type ObligationEntry = {obligation_id:string;principal_cop:number};
-type Operation = { id: string; kind: string; description: string; occurred_on: string; reverses_id: string | null };
+type Operation = { id: string; kind: string; description: string; occurred_on: string; reverses_id: string | null; payload?: {interest?:number|string} | null };
 type ChartRange = "7d" | "30d" | "all";
 const format = new Intl.NumberFormat(appConfig.locale, {style:"currency",currency:appConfig.currency,maximumFractionDigits:0});
 const accountTypes:Record<string,string>={cash:'Efectivo',bank:'Cuenta bancaria',wallet:'Billetera digital',credit_card:'Tarjeta de crédito'};
@@ -49,7 +49,7 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
     const id=spaces.data?.[0]?.id as string|undefined; if(!id){setWorkspace('');setLoading(false);return;} setWorkspace(id);
     const ac:Account[]=[];let accountsError=false;
     for(let offset=0;;offset+=500){const page=await db.from('accounts').select('id,name,kind').eq('workspace_id',id).eq('archived',false).order('id').range(offset,offset+499);if(version!==loadVersion.current)return;if(page.error){accountsError=true;break}ac.push(...(page.data as Account[]));if(page.data.length<500)break}
-    const op=await db.from('operations').select('id,kind,description,occurred_on,reverses_id').eq('workspace_id',id).order('occurred_on',{ascending:false}).order('created_at',{ascending:false}).limit(200);
+    const op=await db.from('operations').select('id,kind,description,occurred_on,reverses_id,payload').eq('workspace_id',id).order('occurred_on',{ascending:false}).order('created_at',{ascending:false}).limit(200);
     if(version!==loadVersion.current)return;
     if(accountsError||op.error){setMessage('No fue posible cargar tus cuentas o movimientos.');setLoadError(true);setLoading(false);return;}
     const all:Entry[]=[]; let offset=0; let readError=false;
@@ -94,9 +94,9 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
 
     for (const op of operations) {
       if (op.kind === "reversal" || op.reverses_id || reversedIds.has(op.id)) continue;
-      if (op.kind !== "income" && op.kind !== "expense") continue;
+      if (op.kind !== "income" && op.kind !== "expense" && op.kind !== "debt_payment") continue;
       if (cutoff && op.occurred_on < cutoff) continue;
-      const amount = opTotals.get(op.id) || 0;
+      const amount = op.kind === "debt_payment" ? Number(op.payload?.interest || 0) : opTotals.get(op.id) || 0;
       const bucket = byDate.get(op.occurred_on) || { date: op.occurred_on, ingresos: 0, gastos: 0 };
       if (op.kind === "income") {
         periodIncome += amount;
