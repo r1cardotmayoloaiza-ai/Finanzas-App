@@ -58,7 +58,7 @@ export function FinancialDashboard({url, publicKey}: {url:string; publicKey:stri
     setAccounts(ac);setOperations(op.data as Operation[]);setEntries(all);
     const debts:Obligation[]=[];const debtEntries:ObligationEntry[]=[];let debtError=false;
     for(let offset=0;;offset+=500){const page=await db.from('obligations').select('id,kind,description').eq('workspace_id',id).order('id').range(offset,offset+499);if(version!==loadVersion.current)return;if(page.error){debtError=true;break}debts.push(...(page.data as Obligation[]));if(page.data.length<500)break}
-    if(!debtError)for(let offset=0;;offset+=500){const page=await db.from('obligation_entries').select('obligation_id,principal_cop').eq('workspace_id',id).order('id').range(offset,offset+499);if(version!==loadVersion.current)return;if(page.error){debtError=true;break}debtEntries.push(...(page.data as ObligationEntry[]));if(page.data.length<500)break}
+    if(!debtError)for(let offset=0;;offset+=500){const page=await db.from('obligation_entries').select('obligation_id,operation_id,principal_cop').eq('workspace_id',id).order('id').range(offset,offset+499);if(version!==loadVersion.current)return;if(page.error){debtError=true;break}debtEntries.push(...(page.data as ObligationEntry[]));if(page.data.length<500)break}
     if(!debtError){setObligations(debts);setObligationEntries(debtEntries)}setLoading(false);
   },[supabase]);
   useEffect(()=>{void load();const handler=()=>void load();window.addEventListener('finanza:refresh',handler);return()=>{++loadVersion.current;window.removeEventListener('finanza:refresh',handler)}},[load]);
