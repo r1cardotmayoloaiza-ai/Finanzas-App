@@ -29,7 +29,7 @@ begin
  if u is null or p_key is null then raise exception 'No autorizado'; end if;
  perform 1 from finanza_core.workspaces where id=p_workspace and owner_id=u for update;
  if not found then raise exception 'No autorizado'; end if;
- if p_description is null or length(btrim(p_description)) not between 1 and 100 or p_count is null or p_count not between 1 and 120 or p_amount is null or p_amount not between 1 and 9000000000000 or p_first_due is null or p_date is null or p_first_due<p_date or (p_contact is null and (p_creditor is null or length(btrim(p_creditor)) not between 1 and 120)) then raise exception 'Datos de cuotas inválidos'; end if;
+ if p_description is null or length(btrim(p_description)) not between 1 and 100 or p_count is null or p_count not between 1 and 120 or p_amount is null or p_amount not between 1 and 9000000000000 or p_first_due is null or p_date is null or (p_contact is null and (p_creditor is null or length(btrim(p_creditor)) not between 1 and 120)) then raise exception 'Datos de cuotas inválidos'; end if;
  payload:=jsonb_build_object('description',btrim(p_description),'contact',p_contact,'creditor',p_creditor,'original',p_original,'pending',p_pending,'date',p_date,'first',p_first_due,'count',p_count,'amount',p_amount);
  select * into old from finanza_core.debt_plans where id=p_key;
  if found then if old.workspace_id<>p_workspace or old.owner_id<>u or old.payload<>payload then raise exception 'Clave reutilizada'; end if; return old.obligation_id; end if;
