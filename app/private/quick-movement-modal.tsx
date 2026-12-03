@@ -1,4 +1,5 @@
 "use client";
+import {formatPesos} from "./money-input";
 
 import { createBrowserClient } from "@supabase/ssr";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -852,15 +853,13 @@ export function QuickMovementModal({
                   <div className="fin-amount-input-wrap">
                     <b>$</b>
                     <input
-                      type="number"
+                      type="text"
                       inputMode="numeric"
-                      min="1"
-                      step="1"
                       required
                       autoFocus={mode === "manual"}
                       placeholder="0"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
+                      value={formatPesos(amount)}
+                      onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
                     />
                   </div>
                 </label>
