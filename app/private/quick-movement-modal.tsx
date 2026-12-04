@@ -344,7 +344,7 @@ export function QuickMovementModal({
     notes: string;
     transcript?: string;
     source?: string;
-  }) => {
+  }, warning?: string) => {
     setKind(parsed.kind);
     if (parsed.amount && parsed.amount > 0) setAmount(String(parsed.amount));
     if (parsed.description) setDescription(parsed.description);
@@ -359,9 +359,9 @@ export function QuickMovementModal({
     }
     setNeedsConfirm(true);
     setAiStatus({
-      ok: true,
+      ok: !warning,
       text:
-        parsed.source === "speech-local"
+        warning ? `${warning} Se intentó interpretar el texto en este dispositivo; revisa los datos.` : parsed.source === "speech-local"
           ? "Voz detectada. Revisa valor y concepto y elige la cuenta."
           : "IA detectó los datos. Verifica valor y concepto antes de elegir cuenta.",
     });
@@ -372,6 +372,8 @@ export function QuickMovementModal({
     if (!file) return;
     setError("");
     setAiStatus(null);
+    setPhotoData(null);
+    setPhotoPreview("");
     try {
       const compressed = await compressImageToBase64(file);
       setPhotoPreview(compressed.previewUrl);
@@ -398,8 +400,8 @@ export function QuickMovementModal({
         consentToProcessing: true,
         mode: targetMode,
         defaultKind: kind,
-        base64: targetMode === "image" ? photoData?.base64 : (overrideAudio ?? audioData)?.base64,
-        mimeType: targetMode === "image" ? photoData?.mimeType : (overrideAudio ?? audioData)?.mimeType,
+        base64: targetMode === "image" ? photoData?.base64 : targetMode === "audio" ? (overrideAudio ?? audioData)?.base64 : undefined,
+        mimeType: targetMode === "image" ? photoData?.mimeType : targetMode === "audio" ? (overrideAudio ?? audioData)?.mimeType : undefined,
         transcript: overrideTranscript ?? transcript,
         categories: categories.map((c) => ({ name: c.name, kind: c.kind })),
       };
@@ -408,13 +410,19 @@ export function QuickMovementModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (res.status === 413) {
+        setNeedsConfirm(true);
+        setAiStatus({ ok: false, text: "La foto o el audio supera el tamaño permitido. Usa un archivo más pequeño." });
+        return;
+      }
       const json = (await res.json()) as {
         ok?: boolean;
         parsed?: Parameters<typeof applyParsedResult>[0];
         error?: string;
+        warning?: string;
       };
       if (json.ok && json.parsed) {
-        applyParsedResult(json.parsed);
+        applyParsedResult(json.parsed, json.warning);
       } else {
         setNeedsConfirm(true);
         setAiStatus({
@@ -441,6 +449,7 @@ export function QuickMovementModal({
     setError("");
     setAiStatus(null);
     setAudioData(null);
+    setTranscript("");
     setSeconds(0);
     chunksRef.current = [];
     discardAudio.current = false;
@@ -494,7 +503,7 @@ export function QuickMovementModal({
           const b64 = await blobToBase64(blob);
           const audioObj = { base64: b64, mimeType: cleanMime };
           setAudioData(audioObj);
-          await analyzeWithAI("audio", transcript, audioObj);
+          await analyzeWithAI("audio", "", audioObj);
         } else {
           setAiStatus({
             ok: false,

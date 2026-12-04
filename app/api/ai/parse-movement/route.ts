@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServer } from "../../../../lib/supabase/server";
 import { parseSpanishMovementText, type ParsedMovement } from "../../../../lib/spanish-movement-parser";
 import { hasProcessingConsent } from "../../../../lib/ai-consent.mjs";
+import {generateGeminiJson,geminiMessage,GeminiError} from "../../../../lib/gemini-client.mjs";
 
 export const maxDuration = 30;
 
@@ -88,106 +89,12 @@ function extractJsonObject(rawText: string): Record<string, unknown> {
   return (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>;
 }
 
-async function discoverFlashModel(apiKey: string): Promise<string | null> {
-  try {
-    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models", {
-      headers: { "x-goog-api-key": apiKey },
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      models?: { name?: string; supportedGenerationMethods?: string[] }[];
-    };
-    const candidates = (data.models || []).filter(
-      (m) =>
-        m.name &&
-        m.supportedGenerationMethods?.includes("generateContent") &&
-        m.name.includes("flash") &&
-        !m.name.includes("image") &&
-        !m.name.includes("tts") &&
-        !m.name.includes("live")
-    );
-    const preferred =
-      candidates.find((m) => m.name?.includes("2.5-flash") && !m.name?.includes("lite")) ||
-      candidates.find((m) => m.name?.includes("flash-latest")) ||
-      candidates[0];
-    return preferred?.name ? preferred.name.replace(/^models\//, "") : null;
-  } catch {
-    return null;
-  }
-}
-
-async function callGeminiModel(
-  apiKey: string,
-  model: string,
-  parts: Record<string, unknown>[]
-): Promise<{ ok: true; text: string } | { ok: false; status: number; detail: string }> {
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-        },
-      }),
-    }
-  );
-  if (res.ok) {
-    const data = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    return { ok: true, text: data.candidates?.[0]?.content?.parts?.[0]?.text || "{}" };
-  }
-  return { ok: false, status: res.status, detail: await res.text().catch(() => "") };
-}
-
-async function parseWithGemini(
-  apiKey: string,
-  body: RequestBody,
-  defaultKind: "income" | "expense",
-  categories: { name: string; kind: string }[]
-): Promise<ParsedMovement> {
-  const parts: Record<string, unknown>[] = [{ text: buildPrompt(defaultKind, categories, body.transcript) }];
-  if (body.base64 && body.mimeType) {
-    const cleanMime = body.mimeType.split(";")[0].trim() || (body.mode === "audio" ? "audio/webm" : "image/jpeg");
-    parts.push({ inlineData: { mimeType: cleanMime, data: body.base64 } });
-  }
-
-  const models = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3-flash-preview"];
-  let lastStatus = 0;
-  let lastDetail = "";
-
-  for (const model of models) {
-    const attempt = await callGeminiModel(apiKey, model, parts);
-    if (attempt.ok) {
-      const parsed = extractJsonObject(attempt.text);
-      return sanitizeResult(parsed, defaultKind, categories, "gemini");
-    }
-    lastStatus = attempt.status;
-    lastDetail = attempt.detail;
-    if (attempt.status === 401 || attempt.status === 403) break;
-  }
-
-  if (lastStatus === 404) {
-    const discovered = await discoverFlashModel(apiKey);
-    if (discovered && !models.includes(discovered)) {
-      const attempt = await callGeminiModel(apiKey, discovered, parts);
-      if (attempt.ok) {
-        const parsed = extractJsonObject(attempt.text);
-        return sanitizeResult(parsed, defaultKind, categories, "gemini");
-      }
-      lastStatus = attempt.status;
-      lastDetail = attempt.detail;
-    }
-  }
-
-  throw new Error(`Gemini ${lastStatus}: ${lastDetail.slice(0, 140)}`);
+async function parseWithGemini(apiKey:string,body:RequestBody,defaultKind:"income"|"expense",categories:{name:string;kind:string}[]):Promise<ParsedMovement>{
+ const parts:Record<string,unknown>[]=[{text:buildPrompt(defaultKind,categories,body.transcript)}];
+ if(body.base64&&body.mimeType){const cleanMime=body.mimeType.split(';')[0].trim()||(body.mode==='audio'?'audio/webm':'image/jpeg');parts.push({inlineData:{mimeType:cleanMime,data:body.base64}})}
+ const parsed=await generateGeminiJson(apiKey,{contents:[{role:'user',parts}],generationConfig:{temperature:0.1,maxOutputTokens:2048,responseMimeType:'application/json'}});
+ if(!parsed.amount&&!(typeof parsed.description==='string'&&parsed.description.trim())&&!(typeof parsed.transcript==='string'&&parsed.transcript.trim()))throw new GeminiError('empty');
+ return sanitizeResult(parsed,defaultKind,categories,'gemini');
 }
 
 async function parseWithOpenAI(
@@ -301,22 +208,12 @@ export async function POST(request: NextRequest) {
         defaultKind,
         categories.filter((c) => c.kind === defaultKind).map((c) => c.name)
       );
-      return NextResponse.json({ ok: true, parsed: fallback });
+      console.warn('Gemini movement failed, using local transcript:',err instanceof GeminiError?err.code:'unavailable');
+      return NextResponse.json({ ok: true, parsed: fallback, warning: geminiMessage(err) });
     }
-    const msg = err instanceof Error ? err.message : "";
-    const statusMatch = msg.match(/Gemini (\d{3})/);
-    const code = statusMatch ? Number(statusMatch[1]) : 0;
-    const hint =
-      code === 400
-        ? "La IA no pudo interpretar ese audio o imagen (código 400). Intenta hablar más claro o usar el texto abajo."
-        : code === 401 || code === 403
-        ? `La clave GEMINI_API_KEY en Vercel no es válida o está restringida (código ${code}).`
-        : code === 404
-        ? "El modelo de IA configurado no estuvo disponible (código 404). Completa o dicta los datos abajo."
-        : code === 429
-        ? "Se alcanzó el límite temporal de la IA (código 429). Intenta de nuevo en unos segundos."
-        : `No fue posible analizar con IA (${code ? `código ${code}` : "formato"}). Puedes completar o dictar los datos abajo.`;
-    return NextResponse.json({ ok: false, error: hint }, { status: 502 });
+    const code=err instanceof GeminiError?err.code:'unavailable';
+    console.warn('Gemini movement failed:',code,err instanceof GeminiError?err.status:0);
+    return NextResponse.json({ok:false,error:geminiMessage(err)},{status:502});
   }
 
   if (body.transcript?.trim()) {
