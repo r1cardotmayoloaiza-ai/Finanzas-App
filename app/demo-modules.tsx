@@ -25,7 +25,7 @@ export function DemoNavigation({active,onNavigate,privateMode=false}:{active:str
 }
 export function SectionNavigation({active,onNavigate,priorities=[],profile,privateMode=false}:{active:string;onNavigate:(name:string)=>void;priorities?:string[];profile?:string;privateMode?:boolean}) {
   const section=sectionFor(active); if(!section || section.items.length<2)return null;
-  const hidden=section.title==="Mi dinero"?["Mi dinero","Ingresos","Gastos","Transferencias"]:section.title==="Organización financiera"?["Organización financiera","Recordatorios"]:(privateMode&&section.title==="Mi crecimiento")?["Mi crecimiento","Metas de ventas","Mi futuro financiero"]:[];
+  const hidden=(privateMode&&section.title==="Mi cuenta")?["Mi cuenta"]:section.title==="Mi dinero"?["Mi dinero","Ingresos","Gastos","Transferencias"]:section.title==="Organización financiera"?["Organización financiera","Recordatorios"]:(privateMode&&section.title==="Mi crecimiento")?["Mi crecimiento","Metas de ventas","Mi futuro financiero"]:[];
   const items=section.items.filter(item=>!hidden.includes(item));
   const pension=profile==='Pensionado'&&section.title==='Organización financiera'&&!privateMode;
   const secondary=['Cuentas por cobrar','Cuentas por pagar'];
