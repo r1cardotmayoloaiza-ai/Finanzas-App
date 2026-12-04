@@ -1,0 +1,7 @@
+# Renovación manual de suscripciones
+
+Los avisos se registran con nombre, teléfono, referencia, fecha y duración. No representan una transferencia confirmada y no crean gastos ni usan cuentas financieras. Una sola solicitud pendiente habilita acceso provisional hasta la revisión, salvo suspensión manual. Al rechazarla se retira el acceso provisional; un período anterior todavía vigente no se recorta. Al confirmarla, una transacción registra el pago y amplía el período; no hay verificación bancaria ni cobro automático.
+
+El vencimiento permite usar la app hasta el final del día indicado en Colombia. Se muestran avisos al entrar tres días antes, dos días antes y el día de vencimiento; las notificaciones están programadas para esos días y a diario después del vencimiento, sin avisar por mora mientras haya una solicitud pendiente. El proceso de notificaciones requiere despliegue, cron activo, migración 036, servicio push configurado y permiso del dispositivo. No garantiza entrega. La revisión del estado en una sesión abierta se intenta cada minuto mientras la pantalla esté visible.
+
+El bloqueo se verifica al entrar a la interfaz privada; las políticas y funciones de toda la API financiera todavía no tienen un control integral de suscripción. No debe presentarse como un bloqueo comercial seguro hasta completar y probar esa protección. Debe probarse el ciclo completo con usuarios y datos sintéticos antes de producción.
