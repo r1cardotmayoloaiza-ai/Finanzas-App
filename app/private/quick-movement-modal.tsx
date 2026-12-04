@@ -453,7 +453,7 @@ export function QuickMovementModal({
       setNeedsConfirm(true);
       setAiStatus({
         ok: false,
-        text: "Error de conexión al analizar con IA. Completa valor y concepto abajo.",
+        text: "No se pudo conectar con el servicio de IA. Puede estar saturado o haber un problema de conexión. Inténtalo de nuevo más tarde.",
       });
     } finally {
       setAnalyzing(false);
