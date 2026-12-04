@@ -34,6 +34,7 @@ type Contact = { id: string; name: string };
 type EntryMode = "manual" | "photo" | "audio";
 type MovementKind = "expense" | "income";
 type ModalStep = "amount" | "account";
+type DetectedItem = {kind:MovementKind;amount:number|null;description:string;date:string;categoryName:string|null;notes:string};
 
 type SpeechRecognitionLike = {
   lang: string;
@@ -45,6 +46,12 @@ type SpeechRecognitionLike = {
   start: () => void;
   stop: () => void;
 };
+
+function spokenDescription(value:string, kind:MovementKind) {
+  const clean=value.trim();
+  if(kind!=="expense" || !clean || /^gasto(?:\s+de|\s+por|\s+en)\b/i.test(clean) || /^gasto detectado$/i.test(clean)) return clean;
+  return `Gasto de ${clean.charAt(0).toLocaleLowerCase("es-CO")}${clean.slice(1)}`;
+}
 
 const WAVE_BARS = 18;
 const IDLE_LEVELS = Array.from({ length: WAVE_BARS }, (_, i) => 18 + Math.round(Math.sin(i * 0.7) * 8));
@@ -178,6 +185,8 @@ export function QuickMovementModal({
   const [consentKey, setConsentKey] = useState("");
   const [showConsent, setShowConsent] = useState(true);
   const [needsConfirm, setNeedsConfirm] = useState(false);
+  const [pendingItems, setPendingItems] = useState<DetectedItem[]>([]);
+  const [savedCount, setSavedCount] = useState(0);
   const [aiStatus, setAiStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -284,6 +293,8 @@ export function QuickMovementModal({
     setConsentKey("");
     setShowConsent(true);
     setNeedsConfirm(false);
+    setPendingItems([]);
+    setSavedCount(0);
     setAiStatus(null);
     setError("");
     setQuickAccName("Efectivo");
@@ -344,10 +355,13 @@ export function QuickMovementModal({
     notes: string;
     transcript?: string;
     source?: string;
+    items?: DetectedItem[];
   }, warning?: string) => {
+    setPendingItems(parsed.items?.slice(1) || []);
+    setSavedCount(0);
     setKind(parsed.kind);
-    if (parsed.amount && parsed.amount > 0) setAmount(String(parsed.amount));
-    if (parsed.description) setDescription(parsed.description);
+    setAmount(parsed.amount && parsed.amount > 0 ? String(parsed.amount) : "");
+    setDescription(mode === "audio" ? spokenDescription(parsed.description || "", parsed.kind) : parsed.description || "");
     if (parsed.date) setDate(parsed.date);
     if (parsed.notes) setNotes(parsed.notes);
     if (parsed.transcript) setTranscript(parsed.transcript);
@@ -450,6 +464,8 @@ export function QuickMovementModal({
     setAiStatus(null);
     setAudioData(null);
     setTranscript("");
+    setPendingItems([]);
+    setSavedCount(0);
     setSeconds(0);
     chunksRef.current = [];
     discardAudio.current = false;
@@ -667,7 +683,20 @@ export function QuickMovementModal({
       }
       idempotency.current = null;
       window.dispatchEvent(new Event("finanza:refresh"));
-      onSaved();
+      if (pendingItems.length) {
+        const [next, ...remaining] = pendingItems;
+        setPendingItems(remaining);
+        setSavedCount(count => count + 1);
+        setKind(next.kind);
+        setAmount(next.amount ? String(next.amount) : "");
+        setDescription(spokenDescription(next.description, next.kind));
+        setDate(next.date || bogotaToday());
+        setNotes(next.notes || "");
+        setCategoryId(categories.find(c => c.kind === next.kind && c.name.toLocaleLowerCase("es-CO") === next.categoryName?.toLocaleLowerCase("es-CO"))?.id || "");
+        setContactId("");
+        setStep("amount");
+        setAiStatus({ok:true,text:"Movimiento guardado. Revisa el siguiente antes de registrarlo."});
+      } else onSaved();
     } catch {
       setError("No se pudo confirmar el guardado. Reintenta con los mismos datos.");
     } finally {
@@ -894,6 +923,11 @@ export function QuickMovementModal({
               </p>
             )}
 
+            {showAmountFields && (pendingItems.length > 0 || savedCount > 0) && (
+              <div className="fin-ai-confirm-banner" role="status">
+                <div><span>Movimiento {savedCount + 1} de {savedCount + pendingItems.length + 1}. Se guardan por separado; después podrás revisar el siguiente.</span>{pendingItems.length > 0 && <ul>{pendingItems.map((item,index)=><li key={index}>{spokenDescription(item.description, item.kind)} · {item.amount ? money.format(item.amount) : "valor por confirmar"}</li>)}</ul>}</div>
+              </div>
+            )}
             {showAmountFields && (
               <form onSubmit={goToAccountStep} className="fin-modal-form fin-tab-pane">
                 <label className="fin-amount-hero">

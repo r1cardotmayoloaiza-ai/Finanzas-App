@@ -70,7 +70,8 @@ function buildPrompt(defaultKind: "income" | "expense", categories: { name: stri
     `Categorías disponibles del usuario: ${catList}.`,
     transcript ? `Texto o transcripción adicional del usuario: "${transcript}".` : "",
     "Extrae los datos del movimiento financiero (recibo/factura en imagen o nota de voz en audio) y responde ÚNICAMENTE un JSON válido con estos campos exactos:",
-    `{"kind":"income"|"expense","amount":number|null,"description":string,"date":"YYYY-MM-DD","categoryName":string|null,"notes":string,"transcript":string}`,
+    `{"kind":"income"|"expense","amount":number|null,"description":string,"date":"YYYY-MM-DD","categoryName":string|null,"notes":string,"transcript":string,"items":[{"kind":"income"|"expense","amount":number|null,"description":string,"date":"YYYY-MM-DD","categoryName":string|null,"notes":string}]}`,
+    "Si escuchas varios movimientos distintos, devuelve además items con una entrada por movimiento, usando los mismos campos kind, amount, description, date, categoryName y notes; no combines importes. En una factura de imagen conserva un solo movimiento total. Para gastos escribe description como Gasto de pan, Gasto de transporte, etc. sin incluir el valor. Si falta un monto usa null.",
     "Reglas: amount debe ser entero en COP sin puntos ni decimales; si dice '45 mil' o '45k' es 45000; no inventes montos si no se leen/escuchan claramente (devuelve null); description debe ser breve y clara (ej. comercio o concepto); date nunca puede ser futura respecto a la fecha actual.",
   ]
     .filter(Boolean)
@@ -89,12 +90,15 @@ function extractJsonObject(rawText: string): Record<string, unknown> {
   return (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>;
 }
 
-async function parseWithGemini(apiKey:string,body:RequestBody,defaultKind:"income"|"expense",categories:{name:string;kind:string}[]):Promise<ParsedMovement>{
+async function parseWithGemini(apiKey:string,body:RequestBody,defaultKind:"income"|"expense",categories:{name:string;kind:string}[]):Promise<ParsedMovement & {items?: ParsedMovement[]}>{
  const parts:Record<string,unknown>[]=[{text:buildPrompt(defaultKind,categories,body.transcript)}];
  if(body.base64&&body.mimeType){const cleanMime=body.mimeType.split(';')[0].trim()||(body.mode==='audio'?'audio/webm':'image/jpeg');parts.push({inlineData:{mimeType:cleanMime,data:body.base64}})}
  const parsed=await generateGeminiJson(apiKey,{contents:[{role:'user',parts}],generationConfig:{temperature:0.1,maxOutputTokens:2048,responseMimeType:'application/json'}});
- if(!parsed.amount&&!(typeof parsed.description==='string'&&parsed.description.trim())&&!(typeof parsed.transcript==='string'&&parsed.transcript.trim()))throw new GeminiError('empty');
- return sanitizeResult(parsed,defaultKind,categories,'gemini');
+ if(!Array.isArray(parsed.items)&&!parsed.amount&&!(typeof parsed.description==='string'&&parsed.description.trim())&&!(typeof parsed.transcript==='string'&&parsed.transcript.trim()))throw new GeminiError('empty');
+ const first=sanitizeResult(parsed,defaultKind,categories,'gemini');
+ if(Array.isArray(parsed.items)&&parsed.items.length>20)throw new Error('Demasiados movimientos; intenta dividir el audio.');
+ const items=body.mode!=='image'&&Array.isArray(parsed.items)?parsed.items.filter((item):item is Record<string,unknown>=>Boolean(item)&&typeof item==='object'&&!Array.isArray(item)).map(item=>sanitizeResult(item,defaultKind,categories,'gemini')):[];
+ return items.length?{...first,...items[0],transcript:first.transcript,items}:first;
 }
 
 async function parseWithOpenAI(
@@ -102,7 +106,7 @@ async function parseWithOpenAI(
   body: RequestBody,
   defaultKind: "income" | "expense",
   categories: { name: string; kind: string }[]
-): Promise<ParsedMovement> {
+): Promise<ParsedMovement & {items?: ParsedMovement[]}> {
   let transcript = body.transcript || "";
 
   if (body.mode === "audio" && body.base64 && body.mimeType) {
@@ -150,7 +154,10 @@ async function parseWithOpenAI(
   };
   const parsed = JSON.parse(data.choices?.[0]?.message?.content || "{}") as Record<string, unknown>;
   if (!parsed.transcript && transcript) parsed.transcript = transcript;
-  return sanitizeResult(parsed, defaultKind, categories, "openai");
+  const first=sanitizeResult(parsed, defaultKind, categories, "openai");
+  if(Array.isArray(parsed.items)&&parsed.items.length>20)throw new Error("Demasiados movimientos");
+  const items=body.mode!=="image"&&Array.isArray(parsed.items)?parsed.items.filter((item):item is Record<string,unknown>=>Boolean(item)&&typeof item==="object"&&!Array.isArray(item)).map(item=>sanitizeResult(item,defaultKind,categories,"openai")):[];
+  return items.length?{...first,...items[0],transcript:first.transcript,items}:first;
 }
 
 export async function POST(request: NextRequest) {
@@ -209,7 +216,7 @@ export async function POST(request: NextRequest) {
         categories.filter((c) => c.kind === defaultKind).map((c) => c.name)
       );
       console.warn('Gemini movement failed, using local transcript:',err instanceof GeminiError?err.code:'unavailable');
-      return NextResponse.json({ ok: true, parsed: fallback, warning: geminiMessage(err) });
+      return NextResponse.json({ ok: true, parsed: fallback, warning: `${geminiMessage(err)} El modo local solo interpreta un movimiento; registra cada gasto por separado.` });
     }
     const code=err instanceof GeminiError?err.code:'unavailable';
     console.warn('Gemini movement failed:',code,err instanceof GeminiError?err.status:0);
@@ -222,7 +229,7 @@ export async function POST(request: NextRequest) {
       defaultKind,
       categories.filter((c) => c.kind === defaultKind).map((c) => c.name)
     );
-    return NextResponse.json({ ok: true, parsed });
+    return NextResponse.json({ ok: true, parsed, warning: "El modo local solo interpreta un movimiento; registra cada gasto por separado." });
   }
 
   return NextResponse.json(

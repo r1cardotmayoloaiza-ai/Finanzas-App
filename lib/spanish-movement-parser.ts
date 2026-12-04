@@ -132,6 +132,10 @@ export function parseSpanishMovementText(
     description = kind === "income" ? "Ingreso por voz" : "Gasto por voz";
   }
 
+  if (kind === "expense" && description !== "Gasto por voz") {
+    description = `Gasto de ${description.replace(/^gasto(?:\s+de)?\s*/i, "").toLocaleLowerCase("es-CO")}`;
+  }
+
   const matchedCategory =
     categoryNames.find((cat) => lower.includes(cat.toLowerCase())) || null;
 
