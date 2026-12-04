@@ -133,7 +133,7 @@ export function detectBankBrand(accountName: string): BankBrandId | null {
 
 export function resolveBankLogoUrl(accountName: string, accountKind?: string): string | null {
   const brand = detectBankBrand(accountName);
-  if (brand) return `/bank-logos/${brand}.png`;
+  if (brand) return `https://res.cloudinary.com/do2emeu0/image/upload/${brand}`;
 
   const n = normalizeBankName(accountName);
   if (!n || GENERIC_ACCOUNT_NAMES.has(n)) return null;
