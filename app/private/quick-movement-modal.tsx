@@ -1,5 +1,6 @@
 "use client";
 import {formatPesos} from "./money-input";
+import {saveMovementBatch} from "../../lib/movement-batch.mjs";
 
 import { createBrowserClient } from "@supabase/ssr";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -192,6 +193,8 @@ export function QuickMovementModal({
   const [saving, setSaving] = useState(false);
 
   const idempotency = useRef<{ sig: string; key: string } | null>(null);
+  const batchRef = useRef<{account:string; items:{kind:MovementKind; amount:number; description:string; date:string; category:string|null; notes:string|null; key:string; saved:boolean}[]} | null>(null);
+  const [batchStarted, setBatchStarted] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const discardAudio = useRef(false);
   const isOpenRef = useRef(open);
@@ -300,6 +303,8 @@ export function QuickMovementModal({
     setQuickAccName("Efectivo");
     setQuickAccKind("cash");
     idempotency.current = null;
+    batchRef.current = null;
+    setBatchStarted(false);
     void loadMetadata();
   }, [open, initialKind, initialAmount, initialDescription, loadMetadata]);
 
@@ -357,7 +362,7 @@ export function QuickMovementModal({
     source?: string;
     items?: DetectedItem[];
   }, warning?: string) => {
-    setPendingItems(parsed.items?.slice(1) || []);
+    setPendingItems((parsed.items?.slice(1) || []).map(item=>({...item,description:spokenDescription(item.description,item.kind)})));
     setSavedCount(0);
     setKind(parsed.kind);
     setAmount(parsed.amount && parsed.amount > 0 ? String(parsed.amount) : "");
@@ -597,6 +602,10 @@ export function QuickMovementModal({
       setError("Ingresa un valor entero positivo y un concepto breve.");
       return;
     }
+    if (pendingItems.some(item => !item.description.trim() || !Number.isSafeInteger(item.amount) || !item.amount || item.amount <= 0)) {
+      setError("Revisa el concepto y el valor de cada movimiento antes de continuar.");
+      return;
+    }
     setError("");
     setStep("account");
   };
@@ -652,6 +661,27 @@ export function QuickMovementModal({
 
     setSaving(true);
     setError("");
+    if (pendingItems.length || batchRef.current) {
+      if (!batchRef.current) {
+        const rest = pendingItems.map(item => ({kind:item.kind, amount:item.amount!, description:item.description.trim(), date:item.date || date, category:categories.find(c=>c.kind===item.kind && c.name.toLocaleLowerCase("es-CO")===item.categoryName?.toLocaleLowerCase("es-CO"))?.id || null, notes:item.notes?.trim() || null, key:crypto.randomUUID(), saved:false}));
+        batchRef.current = {account:accountId,items:[{kind,amount:numericAmount,description:cleanDesc,date,category:categoryId || null,notes:notes.trim() || null,key:crypto.randomUUID(),saved:false},...rest]};
+        setBatchStarted(true);
+      }
+      const batch=batchRef.current;
+      try {
+        await saveMovementBatch(batch.items, item => {
+          const base={p_workspace:workspace,p_key:item.key,p_kind:item.kind,p_account:batch.account,p_amount:item.amount,p_date:item.date,p_description:item.description};
+          return detailsAvailable ? supabase.schema("finanza_core").rpc("post_detailed_movement",{...base,p_category:item.category,p_contact:contactId || null,p_source:null,p_notes:item.notes,p_receipt:null}) : supabase.schema("finanza_core").rpc("post_operation",base);
+        }, setSavedCount);
+        window.dispatchEvent(new Event("finanza:refresh"));
+        batchRef.current=null;
+        onSaved();
+      } catch {
+        window.dispatchEvent(new Event("finanza:refresh"));
+        setError(`Se confirmaron ${batch.items.filter(entry=>entry.saved).length} de ${batch.items.length} movimientos. Reintenta para continuar con los pendientes; no se repetirán los confirmados.`);
+      } finally {setSaving(false)}
+      return;
+    }
     try {
       const sig = JSON.stringify([workspace, kind, accountId, numericAmount, date, cleanDesc, categoryId, contactId, notes]);
       if (idempotency.current?.sig !== sig) {
@@ -683,20 +713,7 @@ export function QuickMovementModal({
       }
       idempotency.current = null;
       window.dispatchEvent(new Event("finanza:refresh"));
-      if (pendingItems.length) {
-        const [next, ...remaining] = pendingItems;
-        setPendingItems(remaining);
-        setSavedCount(count => count + 1);
-        setKind(next.kind);
-        setAmount(next.amount ? String(next.amount) : "");
-        setDescription(spokenDescription(next.description, next.kind));
-        setDate(next.date || bogotaToday());
-        setNotes(next.notes || "");
-        setCategoryId(categories.find(c => c.kind === next.kind && c.name.toLocaleLowerCase("es-CO") === next.categoryName?.toLocaleLowerCase("es-CO"))?.id || "");
-        setContactId("");
-        setStep("amount");
-        setAiStatus({ok:true,text:"Movimiento guardado. Revisa el siguiente antes de registrarlo."});
-      } else onSaved();
+      onSaved();
     } catch {
       setError("No se pudo confirmar el guardado. Reintenta con los mismos datos.");
     } finally {
@@ -724,7 +741,7 @@ export function QuickMovementModal({
                 : "Registrar ingreso"}
             </h2>
           </div>
-          <button type="button" className="fin-modal-close" aria-label="Cerrar registro" onClick={onClose}>
+          <button type="button" className="fin-modal-close" aria-label="Cerrar registro" disabled={saving || batchStarted} onClick={onClose}>
             <X size={20} />
           </button>
         </div>
@@ -923,13 +940,9 @@ export function QuickMovementModal({
               </p>
             )}
 
-            {showAmountFields && (pendingItems.length > 0 || savedCount > 0) && (
-              <div className="fin-ai-confirm-banner" role="status">
-                <div><span>Movimiento {savedCount + 1} de {savedCount + pendingItems.length + 1}. Se guardan por separado; después podrás revisar el siguiente.</span>{pendingItems.length > 0 && <ul>{pendingItems.map((item,index)=><li key={index}>{spokenDescription(item.description, item.kind)} · {item.amount ? money.format(item.amount) : "valor por confirmar"}</li>)}</ul>}</div>
-              </div>
-            )}
             {showAmountFields && (
               <form onSubmit={goToAccountStep} className="fin-modal-form fin-tab-pane">
+                {pendingItems.length > 0 && <div className="fin-dictated-items-head"><strong>{kind === "expense" ? "Gasto" : "Ingreso"} 1</strong><span>Revisa cada movimiento</span></div>}
                 <label className="fin-amount-hero">
                   <span>Valor en pesos (COP)</span>
                   <div className="fin-amount-input-wrap">
@@ -956,6 +969,15 @@ export function QuickMovementModal({
                   />
                 </label>
 
+                {pendingItems.length > 0 && <section className="fin-dictated-items" aria-label="Movimientos detectados">
+                  <div className="fin-dictated-items-head"><strong>Movimientos detectados</strong><span>{pendingItems.length + 1} en total</span></div>
+                  <p>Revisa cada concepto y valor. Todos usarán la cuenta que elijas y se guardarán por separado.</p>
+                  {pendingItems.map((item,index)=><div className="fin-dictated-item" key={index}>
+                    <div className="fin-dictated-item-head"><strong>{item.kind === "expense" ? "Gasto" : "Ingreso"} {index + 2}</strong><button type="button" aria-label={`Quitar movimiento ${index + 2}`} onClick={()=>setPendingItems(items=>items.filter((_,i)=>i!==index))}><X size={16}/></button></div>
+                    <label>Concepto<input required maxLength={180} value={item.description} onChange={e=>setPendingItems(items=>items.map((entry,i)=>i===index?{...entry,description:e.target.value}:entry))}/></label>
+                    <label>Valor en pesos (COP)<input required type="text" inputMode="numeric" value={formatPesos(item.amount ? String(item.amount) : "")} onChange={e=>{const digits=e.target.value.replace(/\D/g,"");setPendingItems(items=>items.map((entry,i)=>i===index?{...entry,amount:digits?Number(digits):null}:entry))}}/></label>
+                  </div>)}
+                </section>}
                 <div className="fin-modal-footer">
                   <button type="button" className="fin-lock-btn-secondary" onClick={onClose}>
                     Cancelar
@@ -975,10 +997,10 @@ export function QuickMovementModal({
                 <span className={kind === "income" ? "is-in" : "is-out"}>
                   {kind === "income" ? "Ingreso" : "Gasto"}
                 </span>
-                <strong>{Number.isFinite(numericAmountPreview) && numericAmountPreview > 0 ? money.format(numericAmountPreview) : "$0"}</strong>
-                <small>{description}</small>
+                <strong>{pendingItems.length ? "Revisa y confirma" : Number.isFinite(numericAmountPreview) && numericAmountPreview > 0 ? money.format(numericAmountPreview) : "$0"}</strong>
+                <small>{pendingItems.length ? `${pendingItems.length + 1} movimientos · una cuenta` : description}</small>
               </div>
-              <button type="button" className="fin-step-back" onClick={() => setStep("amount")}>
+              <button type="button" className="fin-step-back" disabled={batchStarted} onClick={() => setStep("amount")}>
                 <ArrowLeft size={14} />
                 <span>Editar</span>
               </button>
@@ -1071,6 +1093,7 @@ export function QuickMovementModal({
                         type="button"
                         role="radio"
                         aria-checked={selected}
+                        disabled={batchStarted || saving}
                         className={`fin-account-card-btn ${selected ? "is-selected" : ""}`}
                         onClick={() => setAccountId(acc.id)}
                       >
@@ -1096,6 +1119,7 @@ export function QuickMovementModal({
                   {!initialAccountId && <button
                     type="button"
                     className="fin-account-card-btn is-add"
+                    disabled={batchStarted || saving}
                     onClick={() => setShowNewAccount(true)}
                   >
                     <span className="fin-account-card-icon">
@@ -1106,7 +1130,7 @@ export function QuickMovementModal({
                   </button>}
                 </div>
 
-                <details className="fin-modal-extra">
+                <details className="fin-modal-extra" inert={batchStarted || saving}>
                   <summary>Fecha, categoría y detalles (opcional)</summary>
                   <div className="fin-modal-form">
                     <div className="fin-two">
@@ -1156,12 +1180,13 @@ export function QuickMovementModal({
                   </div>
                 </details>
 
+                {batchStarted && error && <button type="button" className="fin-lock-btn-secondary" disabled={saving} onClick={()=>{if(window.confirm("Al cerrar, los movimientos pendientes dejarán de intentarse. Revisa los ya guardados en Movimientos antes de registrarlos de nuevo. ¿Deseas cerrar?")) onSaved()}}>Cerrar y revisar movimientos</button>}
                 <div className="fin-modal-footer">
-                  <button type="button" className="fin-lock-btn-secondary" onClick={() => setStep("amount")}>
+                  <button type="button" className="fin-lock-btn-secondary" disabled={batchStarted || saving} onClick={() => setStep("amount")}>
                     Atrás
                   </button>
                   <button type="submit" className="fin-primary" disabled={saving || !accountId}>
-                    {saving ? "Guardando…" : "Confirmar y guardar"}
+                    {saving ? "Guardando…" : batchStarted ? `Reintentar pendientes (${savedCount}/${pendingItems.length + 1})` : pendingItems.length ? "Guardar movimientos" : "Confirmar y guardar"}
                     <ArrowUpRight size={17} />
                   </button>
                 </div>
