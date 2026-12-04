@@ -16,6 +16,7 @@ export default async function PrivatePage() {
   let fullName = '';
   let email = '';
   let userId = '';
+  let isAdmin = false;
   let subscription: SubscriptionStatus | null = null;
   try {
     const supabase = await createSupabaseServer();
@@ -23,6 +24,8 @@ export default async function PrivatePage() {
     authorized = !error && Boolean(data?.claims?.sub);
     if (authorized) {
       userId = String(data!.claims!.sub);
+      const adminResult = await supabase.schema('finanza_core').rpc('is_subscription_admin');
+      isAdmin = !adminResult.error && adminResult.data === true;
       const subscriptionResult = await supabase.schema('finanza_core').rpc('my_subscription');
       if (!subscriptionResult.error && subscriptionResult.data && ['trial','active','expired'].includes(subscriptionResult.data.status)) subscription = subscriptionResult.data as SubscriptionStatus;
       if (typeof data?.claims?.email === 'string') email = data.claims.email;
@@ -42,5 +45,5 @@ export default async function PrivatePage() {
   if (subscription.status === 'expired') return <SubscriptionExpired subscription={subscription} logout={logout}/>;
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return <PrivateShell subscription={subscription} userId={userId} production={authEnvironment().production} url={url} publicKey={key} logout={logout} displayName={displayName} fullName={fullName} email={email} avatarUrl={avatarUrl} dashboard={<FinancialDashboard url={url} publicKey={key}/>} operations={<AdvancedOperations url={url} publicKey={key}/>}/>;
+  return <PrivateShell isAdmin={isAdmin} subscription={subscription} userId={userId} production={authEnvironment().production} url={url} publicKey={key} logout={logout} displayName={displayName} fullName={fullName} email={email} avatarUrl={avatarUrl} dashboard={<FinancialDashboard url={url} publicKey={key}/>} operations={<AdvancedOperations url={url} publicKey={key}/>}/>;
 }
