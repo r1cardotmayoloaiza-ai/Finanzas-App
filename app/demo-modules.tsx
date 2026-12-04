@@ -3,7 +3,7 @@ import { useState } from "react";
 import { DemoCalculators } from "./demo-calculators";
 import { prioritize } from "../lib/profile-experience";
 import { ResponsiveContainer, BarChart, Bar, XAxis, Tooltip } from "recharts";
-import { ChevronDown, ChevronRight, LayoutDashboard, WalletCards, CalendarDays, TrendingUp, Wrench, UserRound, Search, ArrowUpRight, Calculator, CheckCircle2, Target, Bot, Landmark, PiggyBank } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutDashboard, WalletCards, CalendarDays, TrendingUp, UserRound, Search, ArrowUpRight, Calculator, CheckCircle2, Target, Bot, Landmark, PiggyBank } from "lucide-react";
 
 export const sections = [
   {title:"Inicio", icon:LayoutDashboard, items:["Inicio"]},
@@ -13,7 +13,6 @@ export const sections = [
   {title:"Bolsillo de ahorros", icon:PiggyBank, items:["Bolsillos de ahorro"]},
   {title:"Mi crecimiento", icon:TrendingUp, items:["Mi crecimiento","Ahorros","Metas de ventas","Mi patrimonio","Mi futuro financiero"]},
   {title:"Calendario", icon:CalendarDays, items:["Calendario"]},
-  {title:"Herramientas", icon:Wrench, items:["Herramientas","Calculadoras financieras","Archivo de documentos","Informes","Academia financiera"]},
   {title:"Asistente financiero", icon:Bot, items:["Asistente"]},
   {title:"Mi cuenta", icon:UserRound, items:["Mi cuenta","Mi perfil","Configuración","Suscripción","Referidos","Solicitar mejoras","Ayuda y soporte"]}
 ];
