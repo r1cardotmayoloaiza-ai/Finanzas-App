@@ -4,13 +4,41 @@
   "buildCommand": "npm run build",
   "installCommand": "npm install",
   "crons": [
-    { "path": "/api/cron/payment-reminders", "schedule": "0 13 * * *" },
-    { "path": "/api/cron/daily-reminders/morning", "schedule": "0 13 * * *" },
-    { "path": "/api/cron/daily-reminders/midmorning", "schedule": "0 15 * * *" },
-    { "path": "/api/cron/daily-reminders/midday", "schedule": "0 17 * * *" },
-    { "path": "/api/cron/daily-reminders/afternoon", "schedule": "0 19 * * *" },
-    { "path": "/api/cron/daily-reminders/lateafternoon", "schedule": "0 21 * * *" },
-    { "path": "/api/cron/daily-reminders/evening", "schedule": "0 0 * * *" },
-    { "path": "/api/cron/daily-reminders/night", "schedule": "0 2 * * *" }
+    {
+      "path": "/api/cron/payment-reminders",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders/morning",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders/midmorning",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders/midday",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders/afternoon",
+      "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders/lateafternoon",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders/evening",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders/night",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/subscription-reminders",
+      "schedule": "0 14 * * *"
+    }
   ]
 }
