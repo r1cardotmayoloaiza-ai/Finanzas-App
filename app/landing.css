@@ -24,3 +24,39 @@
 @keyframes landing-orbit{from{transform:scale(.94);opacity:.5}to{transform:scale(1.05);opacity:1}}
 @media(max-width:760px){.landing-hero-bottom{margin-top:72px}.landing-preview-controls button{min-height:42px;padding:0 11px}.landing-showcase .landing-preview-note{bottom:-57px}}
 @media(prefers-reduced-motion:reduce){.landing-hero-copy,.landing-preview-image,.landing-calendar-note,.landing-dream-widget,.landing-orbit-one{animation:none}.landing-preview-controls button{transition:none}}
+
+/* Una escena en movimiento para el espacio financiero. */
+.landing-hero::after{content:"";position:absolute;z-index:-1;inset:-25%;pointer-events:none;background:radial-gradient(circle at 72% 40%,#28e6c124,transparent 20%),radial-gradient(circle at 36% 80%,#2b70fc25,transparent 23%);animation:landing-light-drift 10s ease-in-out infinite alternate}
+.landing-motion-scene{position:absolute;inset:0;pointer-events:none}
+.landing-motion-icon{position:absolute;display:grid;place-items:center;width:47px;height:47px;border:1px solid #8bf1db70;border-radius:15px;color:#9dffe1;background:linear-gradient(145deg,#1a827c99,#123e6ccc);box-shadow:0 10px 32px #0014296b,0 0 28px #32ebc233;backdrop-filter:blur(6px)}
+.landing-motion-wallet{top:7%;right:15%;animation:landing-icon-drift 4s ease-in-out infinite}
+.landing-motion-pig{left:10%;bottom:14%;animation:landing-icon-drift 4.8s ease-in-out -1.4s infinite}
+.landing-motion-star{top:32%;right:1%;width:36px;height:36px;color:#d0ffef;animation:landing-icon-drift 3.8s ease-in-out -2s infinite}
+.landing-motion-dot{position:absolute;width:7px;height:7px;border-radius:50%;background:#8cffe0;box-shadow:0 0 16px 5px #35e9c577;animation:landing-twinkle 2.4s ease-in-out infinite alternate}
+.landing-motion-dot-one{left:19%;top:17%}.landing-motion-dot-two{right:12%;top:64%;animation-delay:-1s}.landing-motion-dot-three{left:28%;bottom:11%;width:5px;height:5px;animation-delay:-1.7s}
+.landing-motion-trail{position:absolute;width:60px;height:2px;border-radius:5px;background:linear-gradient(90deg,transparent,#83ffe1,transparent);filter:drop-shadow(0 0 5px #4affcf);animation:landing-streak 3.8s ease-in-out infinite}
+.landing-motion-trail-one{top:18%;right:6%;transform:rotate(-36deg)}.landing-motion-trail-two{bottom:26%;left:3%;animation-delay:-1.9s;transform:rotate(-36deg)}
+.landing-preview-phone{animation:landing-phone-in .8s ease both,landing-phone-hover 5s ease-in-out .8s infinite}
+.landing-orbit-two{border-style:dashed;animation:landing-orbit-rotate 34s linear infinite}
+.landing-float-income{animation:landing-float 3.8s ease-in-out infinite}.landing-float-goal{animation:landing-float 4.4s ease-in-out -2s infinite}
+.landing-kicker span{animation:landing-beacon 2s ease-in-out infinite}
+.landing-strip-inner strong svg{animation:landing-strip-bounce 3s ease-in-out infinite}.landing-strip-inner strong:nth-child(3) svg{animation-delay:-.7s}.landing-strip-inner strong:nth-child(4) svg{animation-delay:-1.4s}.landing-strip-inner strong:nth-child(5) svg{animation-delay:-2.1s}
+.landing-dream-screen{animation:landing-dream-drift 5s ease-in-out infinite}
+.landing-calendar-visual>img{animation:landing-calendar-drift 5.5s ease-in-out infinite}
+.landing-close-logo{animation:landing-logo-drift 5s ease-in-out infinite}
+.landing-ring-two{animation:landing-orbit-rotate 28s linear infinite;border-style:dashed}
+.landing-goal-demo{margin:0 0 24px;padding:18px 20px;border:1px solid #cce7e4;border-radius:18px;background:#fff;box-shadow:0 12px 28px #174e6220}
+.landing-goal-demo-top,.landing-goal-demo-values{display:flex;justify-content:space-between;align-items:center;gap:12px}.landing-goal-demo-top span{display:flex;align-items:center;gap:7px;color:#098e7c;font-size:10px;font-weight:850;letter-spacing:.1em}.landing-goal-demo-top strong{color:#0b9f86;font-size:20px}.landing-goal-demo p{margin:8px 0 12px;color:#516a7d;font-size:13px}.landing-goal-demo input{appearance:none;display:block;width:100%;height:8px;margin:14px 0;border-radius:99px;cursor:ew-resize}.landing-goal-demo input::-webkit-slider-thumb{appearance:none;width:22px;height:22px;border:4px solid #fff;border-radius:50%;background:#0eb69a;box-shadow:0 1px 8px #0d817988}.landing-goal-demo input::-moz-range-thumb{width:15px;height:15px;border:4px solid #fff;border-radius:50%;background:#0eb69a;box-shadow:0 1px 8px #0d817988}.landing-goal-demo-values{color:#698193;font-size:11px}.landing-goal-demo-values strong{display:block;color:#183b4d;font-size:13px;margin-top:3px}.landing-goal-demo small{display:block;margin-top:12px;color:#748e9c;font-size:10px}
+@keyframes landing-light-drift{from{transform:translate(-5%,-3%) scale(.95)}to{transform:translate(5%,4%) scale(1.12)}}
+@keyframes landing-icon-drift{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-18px) rotate(7deg)}}
+@keyframes landing-twinkle{from{opacity:.35;transform:scale(.6)}to{opacity:1;transform:scale(1.35)}}
+@keyframes landing-streak{0%,100%{opacity:.1;translate:-10px 10px}50%{opacity:.9;translate:15px -15px}}
+@keyframes landing-phone-hover{0%,100%{transform:translateY(0) rotate(3deg)}50%{transform:translateY(-10px) rotate(1deg)}}
+@keyframes landing-orbit-rotate{to{transform:rotate(360deg)}}
+@keyframes landing-beacon{0%,100%{box-shadow:0 0 0 0 #52f0bb80}50%{box-shadow:0 0 0 8px #52f0bb00,0 0 20px #52f0bb}}
+@keyframes landing-strip-bounce{0%,65%,100%{transform:translateY(0)}75%{transform:translateY(-6px)}85%{transform:translateY(0)}}
+@keyframes landing-dream-drift{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-10px) rotate(-2deg)}}
+@keyframes landing-calendar-drift{0%,100%{transform:translateY(0) rotate(5deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes landing-logo-drift{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-10px) rotate(-3deg)}}
+@media(max-width:760px){.landing-motion-icon{width:37px;height:37px;border-radius:12px}.landing-motion-icon svg{width:18px;height:18px}.landing-motion-wallet{right:13%;top:5%}.landing-motion-pig{left:3%;bottom:13%}.landing-motion-star{right:0;top:36%}.landing-motion-trail{width:35px}}
+@media(prefers-reduced-motion:reduce){.landing-hero::after,.landing-motion-icon,.landing-motion-dot,.landing-motion-trail,.landing-preview-phone,.landing-orbit-two,.landing-float-income,.landing-float-goal,.landing-kicker span,.landing-strip-inner strong svg,.landing-dream-screen,.landing-calendar-visual>img,.landing-close-logo,.landing-ring-two{animation:none}}
