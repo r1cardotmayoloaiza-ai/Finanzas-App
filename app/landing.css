@@ -86,6 +86,10 @@
 .landing-creator-andrex{width:142px;padding:8px 12px;background:#fff}
 @media(max-width:380px){.landing-creators{gap:9px}.landing-creator-ricardo{width:118px}.landing-creator-andrex{width:126px}}
 
+/* Keep the footer brand and its tagline aligned, including when they wrap on mobile. */
+.landing-footer-inner{align-items:center}
+.landing-footer-inner p{margin:0;line-height:1.4}
+
 /* Three illustrative ways to register a movement. */
 .landing-widget-controls{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
 .landing-capture-pause{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid #ffffff38;border-radius:9px;background:#ffffff0b;color:#cde2ef}

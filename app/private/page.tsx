@@ -28,7 +28,7 @@ export default async function PrivatePage() {
       const adminResult = await supabase.schema('finanza_core').rpc('is_subscription_admin');
       isAdmin = !adminResult.error && adminResult.data === true;
       const subscriptionResult = await supabase.schema('finanza_core').rpc('my_subscription');
-      if (!subscriptionResult.error && subscriptionResult.data && ['trial','active','pending','expired'].includes(subscriptionResult.data.status)) subscription = subscriptionResult.data as SubscriptionStatus;
+      if (!subscriptionResult.error && subscriptionResult.data && ['trial','active','pending','expired','free'].includes(subscriptionResult.data.status)) subscription = subscriptionResult.data as SubscriptionStatus;
       if (typeof data?.claims?.email === 'string') email = data.claims.email;
       const metadata = data?.claims?.user_metadata as Record<string, unknown> | undefined;
       const full = metadata?.full_name || metadata?.name || metadata?.given_name;
