@@ -5,8 +5,8 @@ import { useFormStatus } from "react-dom";
 import { login, signup, requestReset, loginWithGoogle } from "./actions";
 function Submit({ label }: { label: string }) { const { pending } = useFormStatus(); return <button className="auth2-submit" type="submit" disabled={pending}>{pending ? "Un momento…" : label}<span aria-hidden="true">→</span></button>; }
 
-export default function AuthForm({ error, status, googleEnabled, consentSaved = false }: { error?: string; status?: string; googleEnabled: boolean; consentSaved?: boolean }) {
-  const [mode, setMode] = useState<"login" | "signup" | "reset">("login");
+export default function AuthForm({ error, status, googleEnabled, consentSaved = false, initialMode = "login" }: { error?: string; status?: string; googleEnabled: boolean; consentSaved?: boolean; initialMode?: "login" | "signup" }) {
+  const [mode, setMode] = useState<"login" | "signup" | "reset">(initialMode);
   const [visible, setVisible] = useState(false);
   const [confirmation,setConfirmation]=useState(""); const [password,setPassword]=useState("");
   const [consentAccepted, setConsentAccepted] = useState(consentSaved);
