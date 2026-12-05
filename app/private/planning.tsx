@@ -362,7 +362,7 @@ export function Planning({url,publicKey,kind,onNavigate}:{url:string;publicKey:s
       <h2>Corre hacia tu próximo objetivo</h2>
       <p>Sigue tu avance en vivo, vincula tus bolsillos de ahorro y calcula cuánto te falta al ritmo actual.</p>
      </div>
-     <button type="button" className="fin-primary" onClick={()=>{pending.current=null;setEditing(null);setFormOpen(true);}}>
+     <button type="button" className="fin-primary" data-tour-new-goal onClick={()=>{pending.current=null;setEditing(null);setFormOpen(true);}}>
       <Plus size={17}/> Nuevo sueño
      </button>
     </div>
