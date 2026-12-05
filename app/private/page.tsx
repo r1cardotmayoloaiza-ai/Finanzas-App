@@ -34,26 +34,19 @@ export default async function PrivatePage() {
       if (!subscriptionResult.error && subscriptionResult.data && ['trial','active','pending','expired','free'].includes(subscriptionResult.data.status)) subscription = subscriptionResult.data as SubscriptionStatus;
       if (typeof data?.claims?.email === 'string') email = data.claims.email;
       const metadata = data?.claims?.user_metadata as Record<string, unknown> | undefined;
-      const full = metadata?.full_name || metadata?.name || metadata?.given_name;
+      const registeredName = [metadata?.first_name, metadata?.last_name].filter((part): part is string => typeof part === 'string' && part.trim().length > 0).join(' ');
+      const full = metadata?.full_name || metadata?.name || registeredName || metadata?.given_name;
       if (typeof full === 'string') fullName = full.trim().slice(0, 120);
-      const rawName = metadata?.given_name || metadata?.full_name || metadata?.name;
+      const rawName = metadata?.given_name || metadata?.first_name || metadata?.full_name || metadata?.name;
       if (typeof rawName === 'string') displayName = rawName.trim().split(/\s+/)[0].slice(0, 40);
       const rawAvatar = metadata?.avatar_url || metadata?.picture;
       if (typeof rawAvatar === 'string') {
         try { const image = new URL(rawAvatar); if (image.protocol === 'https:' && (image.hostname === 'googleusercontent.com' || image.hostname.endsWith('.googleusercontent.com'))) avatarUrl = image.toString(); } catch { /* Use initials when the provider has no valid photo. */ }
       }
-      const appMetadata = data?.claims?.app_metadata as {provider?:string;providers?:string[]} | undefined;
-      if (appMetadata?.provider === 'google' || appMetadata?.providers?.includes('google')) {
-        const [preferences, contact] = await Promise.all([
-          supabase.schema('finanza_core').from('onboarding_preferences').select('completed').eq('user_id',userId).maybeSingle(),
-          supabase.schema('finanza_core').rpc('my_contact_details'),
-        ]);
-        if (!contact.error && contact.data?.name) { fullName = String(contact.data.name); displayName = fullName.split(/\s+/)[0].slice(0,40); }
-        if (!preferences.error && !preferences.data?.completed) {
-          if (contact.error) contactUnavailable = true;
-          else needsContact = !contact.data;
-        }
-      }
+      const contact = await supabase.schema('finanza_core').rpc('my_contact_details');
+      if (contact.error) contactUnavailable = true;
+      else if (contact.data?.name) { fullName = String(contact.data.name); displayName = fullName.split(/\s+/)[0].slice(0,40); }
+      else needsContact = true;
     }
   } catch { /* Fail closed if configuration or verification fails. */ }
   if (!authorized) redirect("/auth?error=acceso");
