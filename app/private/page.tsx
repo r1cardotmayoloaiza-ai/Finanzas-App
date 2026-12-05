@@ -5,6 +5,7 @@ import { FinancialDashboard } from "./financial-dashboard";
 import { AdvancedOperations } from "./advanced-operations";
 import { SubscriptionExpired, type SubscriptionStatus } from './subscription';
 import { PrivateShell } from "./private-shell";
+import { ActivityTracker } from "./activity-tracker";
 import { authEnvironment } from "../../lib/auth-environment";
 
 export const dynamic = "force-dynamic";
@@ -42,8 +43,8 @@ export default async function PrivatePage() {
   } catch { /* Fail closed if configuration or verification fails. */ }
   if (!authorized) redirect("/auth?error=acceso");
   if (!subscription) return <main style={{maxWidth:560,margin:'10vh auto',padding:24}}><h1>No pudimos consultar tu suscripción</h1><p>Inténtalo más tarde o comunícate con soporte.</p><a href="https://wa.me/573117659435" target="_blank" rel="noopener noreferrer">Contactar por WhatsApp</a><form action={logout}><button type="submit">Cerrar sesión</button></form></main>;
-  if (subscription.status === 'expired') return <SubscriptionExpired subscription={subscription} logout={logout} url={process.env.NEXT_PUBLIC_SUPABASE_URL!} publicKey={(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!}/>;
+  if (subscription.status === 'expired') return <><ActivityTracker userId={userId} url={process.env.NEXT_PUBLIC_SUPABASE_URL!} publicKey={(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!}/><SubscriptionExpired subscription={subscription} logout={logout} url={process.env.NEXT_PUBLIC_SUPABASE_URL!} publicKey={(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!}/></>;
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return <PrivateShell isAdmin={isAdmin} subscription={subscription} userId={userId} production={authEnvironment().production} url={url} publicKey={key} logout={logout} displayName={displayName} fullName={fullName} email={email} avatarUrl={avatarUrl} dashboard={<FinancialDashboard url={url} publicKey={key}/>} operations={<AdvancedOperations url={url} publicKey={key}/>}/>;
+  return <><ActivityTracker userId={userId} url={url} publicKey={key}/><PrivateShell isAdmin={isAdmin} subscription={subscription} userId={userId} production={authEnvironment().production} url={url} publicKey={key} logout={logout} displayName={displayName} fullName={fullName} email={email} avatarUrl={avatarUrl} dashboard={<FinancialDashboard url={url} publicKey={key}/>} operations={<AdvancedOperations url={url} publicKey={key}/>}/></>;
 }
