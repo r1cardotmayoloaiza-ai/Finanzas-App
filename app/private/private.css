@@ -793,3 +793,9 @@
 @media(max-width:900px){.fin-admin-user{flex-wrap:wrap}.fin-admin-user-name{min-width:180px}}
 @media(max-width:700px){.fin-admin-stats{gap:10px}.fin-admin-stats>div{min-height:128px;padding:15px}.fin-admin-stats>div strong{font-size:29px}.fin-admin-stats>div svg{padding:8px}.fin-admin-user{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px 12px}.fin-admin-user-name{min-width:0}.fin-admin-activity{grid-column:1/-1;width:100%}.fin-admin-state{justify-self:start;grid-column:1/-1}.fin-admin-user-date{grid-column:1/-1;text-align:left;min-width:0}.fin-admin-panel{padding:18px}}
 @media(prefers-reduced-motion:reduce){.fin-admin-user{transition:none}}
+/* Los filtros conservan el ancho de sus etiquetas y se acomodan al espacio disponible. */
+.fin-history-periods{flex-wrap:wrap;overflow:visible}
+.fin-history-periods button{flex:1 1 max-content;min-width:max-content;min-height:44px;padding:9px 12px;white-space:nowrap;line-height:1.25}
+.fin-profile-session .fin-signout{background:#c52f42;border-color:#c52f42;color:#fff;font-weight:700;cursor:pointer}
+.fin-profile-session .fin-signout:hover{background:#a92133;border-color:#a92133}
+.fin-profile-session .fin-signout:focus-visible{outline:3px solid #f998a4;outline-offset:3px}
