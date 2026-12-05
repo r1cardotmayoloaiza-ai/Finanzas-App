@@ -85,3 +85,29 @@
 .landing-creator-ricardo{width:132px;padding:9px 12px;background:#172b44}
 .landing-creator-andrex{width:142px;padding:8px 12px;background:#fff}
 @media(max-width:380px){.landing-creators{gap:9px}.landing-creator-ricardo{width:118px}.landing-creator-andrex{width:126px}}
+
+/* Three illustrative ways to register a movement. */
+.landing-widget-controls{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.landing-capture-pause{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid #ffffff38;border-radius:9px;background:#ffffff0b;color:#cde2ef}
+.landing-capture-pause:hover{border-color:#94f8df}
+.landing-capture-scene{height:157px;animation:landing-capture-enter .45s ease-out}
+.landing-photo-scene{height:100%;position:relative;display:flex;align-items:center;justify-content:center;gap:19px}
+.landing-photo-viewfinder{height:108px;width:145px;position:relative;display:grid;place-items:center;overflow:hidden;border:1px solid #83e6d577;border-radius:12px;background:#061c36}
+.landing-receipt{width:83px;height:90px;padding:9px;background:#f4fff9;color:#23435b;border-radius:4px;display:flex;flex-direction:column;gap:6px;transform:rotate(-4deg);box-shadow:0 5px 15px #0004}
+.landing-receipt span{font-size:6px;font-weight:900;letter-spacing:.08em}.landing-receipt i{height:3px;background:#c8d8da;border-radius:3px}.landing-receipt i:nth-child(3){width:70%}.landing-receipt b{font-size:7px;margin-top:auto;border-top:1px dashed #a7babc;padding-top:6px;white-space:nowrap}
+.landing-photo-scan{position:absolute;left:12px;right:12px;top:10px;height:2px;background:#7affd5;box-shadow:0 0 12px 3px #4df2c9;animation:landing-photo-scan 2.4s ease-in-out infinite alternate}
+.landing-photo-corner{position:absolute;right:7px;bottom:7px;color:#a4ffe4}.landing-photo-shutter{width:39px;height:39px;display:grid;place-items:center;border:3px solid #d0ffef;border-radius:50%;color:#0b2840;background:#75eacb;animation:landing-shutter 2.4s ease-in-out infinite}
+.landing-scene-caption{position:absolute;bottom:0;font-size:11px;color:#bed5e3}
+.landing-manual-scene{height:100%;display:flex;align-items:center;justify-content:center;gap:10px;position:relative}
+.landing-manual-field{min-width:0;width:37%;max-width:165px;padding:12px;border:1px solid #83b4ca55;border-radius:10px;background:#071e39;display:grid;gap:7px}
+.landing-manual-field small{color:#9fc5d6;font-size:9px;letter-spacing:.08em;font-weight:800}.landing-manual-field strong{font-size:13px;color:#e4fff6;white-space:nowrap}
+.landing-typing-cursor{display:inline-block;height:14px;width:2px;margin-left:3px;vertical-align:-2px;background:#73f2cd;animation:landing-cursor .8s steps(2) infinite}
+.landing-manual-pencil{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#16ae96;color:#fff;animation:landing-pencil 1.5s ease-in-out infinite}
+.landing-how-visual[data-paused] .landing-capture-scene,.landing-how-visual[data-paused] .landing-capture-scene *{animation-play-state:paused!important}
+@keyframes landing-capture-enter{from{opacity:.3;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
+@keyframes landing-photo-scan{from{transform:translateY(0)}to{transform:translateY(85px)}}
+@keyframes landing-shutter{0%,68%,100%{transform:scale(1)}75%{transform:scale(.84)}}
+@keyframes landing-cursor{50%{opacity:0}}
+@keyframes landing-pencil{50%{transform:translate(-4px,4px) rotate(-12deg)}}
+@media(max-width:380px){.landing-widget-tabs button{padding:0 9px}.landing-manual-field{width:38%;padding:10px}.landing-manual-field strong{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.landing-capture-scene,.landing-capture-scene *{animation:none!important}}
