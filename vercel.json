@@ -39,6 +39,34 @@
     {
       "path": "/api/cron/subscription-reminders",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders-retry/morning",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders-retry/midmorning",
+      "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders-retry/midday",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders-retry/afternoon",
+      "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders-retry/lateafternoon",
+      "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders-retry/evening",
+      "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/daily-reminders-retry/night",
+      "schedule": "0 3 * * *"
     }
   ]
 }
