@@ -28,6 +28,7 @@
 @media(prefers-reduced-motion:reduce){.auth2-story:before,.auth2-story:after{animation:none}}
 .auth2-google-active{background:#fff;border-color:#c9dfe3;color:#12304a;font-weight:700;cursor:pointer;transition:border-color .15s,box-shadow .15s}
 .auth2-google-active:hover{border-color:#087fc5;box-shadow:0 4px 14px rgba(8,127,197,.12)}
+.auth2-google img{display:block;width:20px;height:20px;object-fit:contain;flex:none}.auth2-google-active{background:#fff;color:#1f1f1f;font-size:14px;font-weight:500}
 .auth2-consent-saved{margin:-6px 0 0;font-size:12px;color:#526d7b;text-align:center}
 .auth2-consent-saved button{border:0;background:none;color:#087c80;font-weight:700;cursor:pointer;padding:0 2px}
 
