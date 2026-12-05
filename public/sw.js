@@ -11,7 +11,7 @@ self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* Use a generic notice. */ }
   const body = typeof data.body === "string" && data.body.length <= 160 ? data.body : "Tienes un recordatorio de pago en FINANZA.";
-  event.waitUntil(self.registration.showNotification("FINANZA", { body, icon: "/finanza-isotipo.png", badge: "/notification-badge.svg", data: { path: "/private" } }));
+  event.waitUntil(self.registration.showNotification("FINANZA", { body, icon: "/icon-192.png", badge: "/notification-badge.svg", data: { path: "/private" } }));
 });
 
 self.addEventListener("notificationclick", (event) => {
@@ -37,3 +37,4 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
