@@ -60,3 +60,22 @@
 @keyframes landing-logo-drift{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-10px) rotate(-3deg)}}
 @media(max-width:760px){.landing-motion-icon{width:37px;height:37px;border-radius:12px}.landing-motion-icon svg{width:18px;height:18px}.landing-motion-wallet{right:13%;top:5%}.landing-motion-pig{left:3%;bottom:13%}.landing-motion-star{right:0;top:36%}.landing-motion-trail{width:35px}}
 @media(prefers-reduced-motion:reduce){.landing-hero::after,.landing-motion-icon,.landing-motion-dot,.landing-motion-trail,.landing-preview-phone,.landing-orbit-two,.landing-float-income,.landing-float-goal,.landing-kicker span,.landing-strip-inner strong svg,.landing-dream-screen,.landing-calendar-visual>img,.landing-close-logo,.landing-ring-two{animation:none}}
+
+/* Movimiento visible de fondo, órbitas e íconos. */
+.landing-hero::before{animation:landing-background-sweep 7s ease-in-out infinite alternate}
+.landing-hero::after{background:radial-gradient(ellipse at 75% 35%,#1fcfc850,transparent 28%),radial-gradient(ellipse at 40% 80%,#347cff45,transparent 32%);animation:landing-light-drift 6s ease-in-out infinite alternate}
+.landing-orbit-one,.landing-orbit-two{border:1px solid #73e8db58}
+.landing-orbit-one{border-top:3px solid #8cf6dd;animation:landing-orbit-rotate 12s linear infinite}
+.landing-orbit-two{border:1px dashed #7dece880;border-right:3px solid #75bfff;animation:landing-orbit-rotate-reverse 17s linear infinite}
+.landing-orbit-one::after,.landing-orbit-two::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:#a4ffdf;box-shadow:0 0 8px #b6ffea,0 0 25px 8px #27d5c988}
+.landing-orbit-one::after{top:13%;right:13%}.landing-orbit-two::after{bottom:15%;left:12%;background:#95cfff;box-shadow:0 0 8px #b6e5ff,0 0 25px 8px #2ca9ff88}
+.landing-motion-wallet{animation:landing-icon-bounce 2.4s ease-in-out infinite}
+.landing-motion-pig{animation:landing-icon-bounce 2.8s ease-in-out -.8s infinite}
+.landing-motion-star{animation:landing-icon-bounce 2.2s ease-in-out -1.1s infinite}
+.landing-strip-inner strong svg{animation:landing-strip-bounce-visible 2s ease-in-out infinite}
+.landing-strip-inner strong:nth-child(3) svg{animation-delay:-.5s}.landing-strip-inner strong:nth-child(4) svg{animation-delay:-1s}.landing-strip-inner strong:nth-child(5) svg{animation-delay:-1.5s}
+@keyframes landing-background-sweep{from{transform:translate(-4%,5%) rotate(-18deg) scale(.96)}to{transform:translate(6%,-5%) rotate(-8deg) scale(1.08)}}
+@keyframes landing-orbit-rotate-reverse{to{transform:rotate(-360deg)}}
+@keyframes landing-icon-bounce{0%,100%{transform:translateY(0) rotate(-10deg) scale(1)}45%{transform:translateY(-32px) rotate(12deg) scale(1.08)}65%{transform:translateY(-25px) rotate(6deg) scale(1.03)}}
+@keyframes landing-strip-bounce-visible{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-10px) rotate(-12deg)}65%{transform:translateY(-3px) rotate(8deg)}}
+@media(prefers-reduced-motion:reduce){.landing-hero::before,.landing-hero::after,.landing-orbit-one,.landing-orbit-two,.landing-motion-wallet,.landing-motion-pig,.landing-motion-star,.landing-strip-inner strong svg{animation:none}}
