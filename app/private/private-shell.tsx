@@ -33,6 +33,7 @@ import {shouldLockAfterBackground} from '../../lib/lock-timeout.mjs';
 import {QuickMovementModal} from './quick-movement-modal';
 import {BrandedLoading} from './loading-indicator';
 import {PushSettings} from './push-settings';
+import {NotificationInvite} from './notification-invite';
 import {ProductTour,type TourScene} from './product-tour';
 import './private.css';
 type Theme='system'|'light'|'dark';
@@ -98,6 +99,7 @@ export function PrivateShell({dashboard,operations,logout,url,publicKey,producti
  if(!lockReady)return <BrandedLoading/>;
  return <div className={`fin-app ${simple?'fin-simple':''} ${profile?.text_size==='large'?'f3-large-text':''} ${hidden?'fin-hide-values':''} ${collapsed?'fin-collapsed':''}`} data-theme={theme} data-private-view={active} data-tour-active={tourOpen||undefined}>
   <SubscriptionWatcher subscription={subscription}/>
+  <NotificationInvite ready={profileLoaded&&tourChecked&&!tourOpen&&!onboardingOpen&&!editingProfile&&!previewOnboarding&&!invite&&!locked&&!quick&&!modalKind} userId={userId} onSettings={()=>{navigate('Configuración');window.setTimeout(()=>document.getElementById('avisos-dispositivo')?.scrollIntoView({behavior:'smooth',block:'start'}),100)}}/>
   {profileLoaded&&tourChecked&&!tourOpen&&!onboardingOpen&&!previewOnboarding&&!invite&&!locked&&<SubscriptionAlert subscription={subscription} onOpen={()=>navigate('Suscripción')}/>}
   {profileLoaded&&tourChecked&&!tourOpen&&!onboardingOpen&&!previewOnboarding&&!invite&&!locked&&<TrialWelcome subscription={subscription} userId={userId}/>}
   {tourOpen&&!locked&&!onboardingOpen&&!previewOnboarding&&!invite&&<ProductTour onNavigate={presentTour} onFinish={finishTour}/>}
