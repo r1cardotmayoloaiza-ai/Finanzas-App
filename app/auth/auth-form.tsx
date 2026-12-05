@@ -3,39 +3,6 @@
 import { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { login, signup, requestReset, loginWithGoogle } from "./actions";
-import { ArrowLeft, ArrowRight, Pause, Play, Sparkles } from "lucide-react";
-
-const benefits = [
-  { title: "Para todos", text: "Estudiantes, pensionados, trabajadores, contadores y emprendedores pueden organizar su dinero a su manera." },
-  { title: "Registra con tu voz", text: "Habla y deja que la IA identifique tus ingresos y gastos." },
-  { title: "Usa una foto", text: "Captura un comprobante y revisa los datos que la IA extrae." },
-  { title: "No pierdas de vista tus pagos", text: "Consulta tus compromisos y próximas fechas en el calendario." },
-  { title: "Dale vida a tus sueños y metas", text: "Organiza tus ahorros, sigue tu progreso y descubre cuánto te falta para hacerlos realidad." },
-  { title: "Conoce tus finanzas", text: "Consulta tus movimientos, deudas y cuentas en un solo lugar." },
-];
-function Benefits() {
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const [interacting, setInteracting] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(media.matches);
-    update(); media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  useEffect(() => {
-    if (!playing || interacting || reducedMotion) return;
-    const id = window.setInterval(() => setIndex(current => (current + 1) % benefits.length), 9000);
-    return () => window.clearInterval(id);
-  }, [playing, interacting, reducedMotion]);
-  const move = (change: number) => { setPlaying(false); setIndex(current => (current + change + benefits.length) % benefits.length); };
-  return <section className="auth2-benefits" aria-label="Beneficios de FINANZA" onMouseEnter={() => setInteracting(true)} onMouseLeave={() => setInteracting(false)} onFocus={() => setInteracting(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setInteracting(false); }}>
-    <div className="auth2-benefits-copy" aria-live={!playing || reducedMotion ? "polite" : "off"} aria-atomic="true"><span className="auth2-benefits-icon" aria-hidden="true"><Sparkles size={18}/></span><div><strong>{benefits[index].title}</strong><p>{benefits[index].text}</p></div></div>
-    <div className="auth2-benefits-navigation"><span className="auth2-benefits-count">{String(index + 1).padStart(2, "0")} <span>/</span> 06</span><div className="auth2-benefits-controls"><button type="button" onClick={() => move(-1)} aria-label="Beneficio anterior"><ArrowLeft size={16}/></button><button type="button" onClick={() => move(1)} aria-label="Beneficio siguiente"><ArrowRight size={16}/></button>{!reducedMotion && <button type="button" onClick={() => setPlaying(value => !value)} aria-label={playing ? "Pausar beneficios" : "Reproducir beneficios"} title={playing ? "Pausar" : "Reproducir"}>{playing ? <Pause size={14}/> : <Play size={14}/>}</button>}</div></div>
-  </section>;
-}
-
 function Submit({ label }: { label: string }) { const { pending } = useFormStatus(); return <button className="auth2-submit" type="submit" disabled={pending}>{pending ? "Un momento…" : label}<span aria-hidden="true">→</span></button>; }
 
 export default function AuthForm({ error, status, googleEnabled, consentSaved = false }: { error?: string; status?: string; googleEnabled: boolean; consentSaved?: boolean }) {
@@ -62,8 +29,8 @@ export default function AuthForm({ error, status, googleEnabled, consentSaved = 
     setShowConsentFields(false);
   };
 
-  const title = mode === "login" ? "Tu Dinero en un solo lugar." : mode === "signup" ? "Comienza a tu manera." : "Recupera tu acceso.";
-  return <div className="auth2-form-area"><span className="auth2-kicker">TU ESPACIO PERSONAL</span><h2>{title}</h2>{mode === "login" ? <Benefits/> : <p className="auth2-intro">{mode === "signup" ? "Crea tu cuenta de prueba para empezar." : "Te enviaremos un enlace para crear una nueva contraseña."}</p>}
+  const title = mode === "login" ? "Qué bueno verte de nuevo." : mode === "signup" ? "Comienza a tu manera." : "Recupera tu acceso.";
+  return <div className="auth2-form-area"><span className="auth2-kicker">TU ESPACIO PERSONAL</span><h2>{title}</h2><p className="auth2-intro">{mode === "login" ? "Inicia sesión para continuar con tus finanzas." : mode === "signup" ? "Crea tu cuenta de prueba para empezar." : "Te enviaremos un enlace para crear una nueva contraseña."}</p>
     {error && <p className="auth2-message error" role="alert">No pudimos completar la solicitud. Comprueba tus datos y vuelve a intentarlo.</p>}
     {status && <p className="auth2-message" role="status">Si corresponde, revisa tu correo o inicia sesión con tu nueva contraseña.</p>}
     <form className="auth2-form" onSubmit={()=>{ if (mode === "signup") markConsent(); }} action={mode === "login" ? login : mode === "signup" ? signup : requestReset}>
