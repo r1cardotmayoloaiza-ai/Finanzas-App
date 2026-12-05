@@ -12,19 +12,12 @@ const slides = [
 export default function LandingPreview(){
   const [active,setActive]=useState(0);
   const [playing,setPlaying]=useState(true);
-  const [reduced,setReduced]=useState(false);
   const touchStart=useRef<number|null>(null);
   useEffect(()=>{
-    const media=window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync=()=>setReduced(media.matches);
-    sync(); media.addEventListener('change',sync);
-    return ()=>media.removeEventListener('change',sync);
-  },[]);
-  useEffect(()=>{
-    if(!playing || reduced) return;
+    if(!playing) return;
     const timer=window.setInterval(()=>setActive(current=>(current+1)%slides.length),6000);
     return ()=>window.clearInterval(timer);
-  },[playing,reduced]);
+  },[playing]);
   const select=(index:number)=>{setActive(index);setPlaying(false)};
   const slide=slides[active];
   const Icon=active===0?Target:active===1?CalendarDays:Mic;
@@ -34,7 +27,7 @@ export default function LandingPreview(){
     <div className="landing-preview-phone"><img key={slide.image} className="landing-preview-image" src={slide.image} alt={slide.alt}/></div>
     <div className="landing-float landing-float-income"><span><ArrowDownLeft size={18}/></span><div><small>TU DINERO EN ORDEN</small><strong>Cuenta cada paso</strong></div><Check size={16}/></div>
     <div className="landing-float landing-float-goal"><span><Icon size={18}/></span><div><small>{slide.eyebrow}</small><strong>{slide.title}</strong></div><ArrowUpRight size={16}/></div>
-    <div className="landing-preview-controls" aria-label="Elegir vista de la aplicación">{slides.map((item,index)=><button key={item.label} type="button" className={index===active?'is-active':''} aria-pressed={index===active} onClick={()=>select(index)}>{item.label}</button>)}{!reduced&&<button className="landing-preview-pause" type="button" onClick={()=>setPlaying(!playing)} aria-label={playing?'Pausar vistas automáticas':'Reanudar vistas automáticas'}>{playing?<Pause size={14}/>:<Play size={14}/>}</button>}</div>
+    <div className="landing-preview-controls" aria-label="Elegir vista de la aplicación">{slides.map((item,index)=><button key={item.label} type="button" className={index===active?'is-active':''} aria-pressed={index===active} onClick={()=>select(index)}>{item.label}</button>)}<button className="landing-preview-pause" type="button" onClick={()=>setPlaying(!playing)} aria-label={playing?'Pausar vistas automáticas':'Reanudar vistas automáticas'}>{playing?<Pause size={14}/>:<Play size={14}/>}</button></div>
     <span className="landing-preview-note">Vistas de la aplicación · datos de ejemplo</span>
   </div>;
 }
