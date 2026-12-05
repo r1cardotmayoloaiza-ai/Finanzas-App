@@ -15,10 +15,10 @@ const photos=[
  {src:'/imagenes/bienvenida-voz.webp',alt:'Una persona registra una nota de voz en su teléfono',tag:'TU VOZ, TU REGISTRO'},
  {src:'/imagenes/bienvenida-foto.webp',alt:'Una persona fotografía un comprobante con su teléfono',tag:'CAPTURA Y REVISA'},
  {src:'/imagenes/bienvenida-pagos.webp',alt:'Una persona organiza sus fechas de pago',tag:'TUS FECHAS A TIEMPO'},
- {src:'/imagenes/bienvenida-suenos.webp',alt:'Una persona planea un sueño de viaje',tag:'CADA PASO CUENTA'},
+ {src:'/imagenes/bienvenida-suenos-v2.webp',alt:'Una persona imagina su futuro carro mientras organiza su meta',tag:'CADA PASO CUENTA'},
  {src:'/imagenes/bienvenida-finanzas.webp',alt:'Una persona revisa sus finanzas personales',tag:'TU DINERO, MÁS CLARO'},
 ];
-function Scene({index}:{index:number}){const photo=photos[index];return <div className="auth-slide-scene scene-photo" key={photo.src}><img src={photo.src} alt={photo.alt}/><span className="auth-scene-tag"><Sparkles size={14}/> {photo.tag}</span></div>}
+function Scene({index}:{index:number}){const photo=photos[index];return <div className="auth-slide-scene scene-photo" key={photo.src}><img src={photo.src} alt={photo.alt}/>{index===4&&<span className="auth-scene-brand" aria-hidden="true"><img src="/finanza-isotipo.png" alt=""/></span>}<span className="auth-scene-tag"><Sparkles size={14}/> {photo.tag}</span></div>}
 export default function BenefitsCarousel(){
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const [index,setIndex]=useState(0),[playing,setPlaying]=useState(true),[interacting,setInteracting]=useState(false),[reduce,setReduce]=useState(false);

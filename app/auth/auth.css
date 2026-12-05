@@ -47,3 +47,4 @@
  .scene-photo:after{background:linear-gradient(0deg,#042a4e80,transparent 48%)}
  .auth-scene-tag{left:auto;right:12px;bottom:10px;max-width:calc(100% - 24px);width:max-content}
 }
+.auth-scene-brand{position:absolute;z-index:2;top:12px;right:12px;display:grid;place-items:center;width:34px;height:34px;border:1px solid #ffffff80;border-radius:11px;background:#082c48d9;box-shadow:0 5px 16px #00192d50}.scene-photo .auth-scene-brand img{position:static;width:25px;height:25px;object-fit:contain;animation:none}@media(min-width:761px){.scene-photo img[src*="bienvenida-suenos-v2"]{object-position:65% center}}
