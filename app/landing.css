@@ -5,3 +5,22 @@
 @media(max-width:380px){.landing-nav-install{display:none}.landing-hero-actions .landing-btn{width:100%}.landing-float-income{left:-8px}.landing-float-goal{right:-8px}.landing-dream-widget{right:-5px}.landing-hero-bottom>span{display:none}}
 @media(prefers-reduced-motion:reduce){.landing-preview-phone,.landing-float,.landing-wave span{animation:none}.landing-btn{transition:none}}
 .landing-widget-tabs{display:flex;gap:7px;margin-top:21px}.landing-widget-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid #ffffff2e;border-radius:9px;background:#ffffff0b;color:#cde2ef;font-size:12px;font-weight:700}.landing-widget-tabs button.is-active{background:#d2ffef;color:#075d59;border-color:#d2ffef}.landing-widget-tabs button:hover{border-color:#94f8df}
+
+/* Vista interactiva del producto */
+.landing-showcase{touch-action:pan-y}
+.landing-preview-image{animation:landing-preview-enter .45s ease both}
+.landing-preview-controls{position:absolute;z-index:2;bottom:-34px;display:flex;align-items:center;gap:5px;padding:5px;border:1px solid #a2dbdf55;border-radius:15px;background:#0c2945ee;box-shadow:0 12px 30px #00142d50}
+.landing-preview-controls button{min-height:38px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#b9d2df;font-size:11px;font-weight:800;transition:background .2s,color .2s,transform .2s}
+.landing-preview-controls button:hover{background:#ffffff1a;color:white}
+.landing-preview-controls button.is-active{background:#8cf4d3;color:#06493e}
+.landing-preview-controls .landing-preview-pause{display:grid;place-items:center;min-width:38px;padding:0;color:#cff7eb}
+.landing-showcase .landing-preview-note{bottom:-54px}
+.landing-hero-bottom{margin-top:70px}
+.landing-hero-copy{animation:landing-copy-enter .8s ease both}
+.landing-calendar-note,.landing-dream-widget{animation:landing-float 5s ease-in-out infinite}
+.landing-orbit-one{animation:landing-orbit 12s ease-in-out infinite alternate}
+@keyframes landing-copy-enter{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes landing-preview-enter{from{opacity:.4;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}
+@keyframes landing-orbit{from{transform:scale(.94);opacity:.5}to{transform:scale(1.05);opacity:1}}
+@media(max-width:760px){.landing-hero-bottom{margin-top:72px}.landing-preview-controls button{min-height:42px;padding:0 11px}.landing-showcase .landing-preview-note{bottom:-57px}}
+@media(prefers-reduced-motion:reduce){.landing-hero-copy,.landing-preview-image,.landing-calendar-note,.landing-dream-widget,.landing-orbit-one{animation:none}.landing-preview-controls button{transition:none}}
