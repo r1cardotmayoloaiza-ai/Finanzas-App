@@ -37,6 +37,10 @@ const NUMBER_WORDS: Record<string, number> = {
   doce: 12,
   quince: 15,
   veinte: 20,
+  veintiuno: 21,
+  veintidos: 22,
+  veintidós: 22,
+  veinticinco: 25,
   treinta: 30,
   cuarenta: 40,
   cincuenta: 50,
@@ -119,6 +123,7 @@ export function parseSpanishMovementText(
 
   // Limpiar palabras de relleno para dejar un concepto claro
   let description = text
+    .replace(/\b(?:un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento)(?:\s+y\s+(?:uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve))?\s+(?:mil|mill[oó]n(?:es)?)\b/gi, " ")
     .replace(/\$?\s*\b(\d+(?:[.,]\d+)?)\s*(?:mill[oó]n(?:es)?|mil|k)\b/gi, " ")
     .replace(/\$?\s*\b\d{1,3}(?:[.,]\d{3})+\b/g, " ")
     .replace(/\$?\s*\b\d{3,9}\b/g, " ")
@@ -149,4 +154,29 @@ export function parseSpanishMovementText(
     source: "speech-local",
     transcript: text,
   };
+}
+
+// Dividir solo si cada fragmento contiene una cantidad reconocible: evita inventar valores.
+export function parseSpanishMovements(rawText:string, defaultKind:"income"|"expense", categoryNames:string[]): ParsedMovement & {items?:ParsedMovement[]} {
+  const text=rawText.trim();
+  const chunks=text.split(/\s*(?:[,;](?=\s|[a-záéíóú])|\s+y\s+)\s*/i).map(x=>x.trim()).filter(Boolean);
+  if(chunks.length>1 && chunks.length<=20 && chunks.every(x=>extractAmountCop(x)!==null)){
+    const items=chunks.map(x=>parseSpanishMovementText(x,defaultKind,categoryNames));
+    return {...items[0],transcript:text,items};
+  }
+  if(chunks.length>1 && chunks.filter(x=>extractAmountCop(x)!==null).length>1){
+    return {...parseSpanishMovementText(text,defaultKind,categoryNames),amount:null,description:'Revisa cada movimiento',transcript:text};
+  }
+  return parseSpanishMovementText(text,defaultKind,categoryNames);
+}
+
+// Solo acepta un total explícito y sin ambigüedad; no usa subtotal ni impuestos.
+export function parseReceiptText(rawText:string,kind:"income"|"expense"):ParsedMovement {
+  const lines=rawText.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const totals=lines.filter(line=>/\btotal(?:\s+a\s+pagar)?\b/i.test(line)&&!/\bsub\s*total\b/i.test(line)).map(line=>{
+    const match=line.match(/(?:\$\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{3,9})(?:[.,]00)?\s*$/);
+    if(!match)return null;const number=Number(match[1].replace(/[.,]/g,""));return Number.isSafeInteger(number)&&number>0?number:null;
+  }).filter((x):x is number=>x!==null);
+  const unique=[...new Set(totals)];
+  return {kind,amount:unique.length===1?unique[0]:null,description:'',date:bogotaDateOffset(),categoryName:null,notes:'',source:'speech-local'};
 }

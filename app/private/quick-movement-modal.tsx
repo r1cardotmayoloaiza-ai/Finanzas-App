@@ -1,4 +1,5 @@
 "use client";
+import {parseSpanishMovements,parseReceiptText} from "../../lib/spanish-movement-parser";
 import {formatPesos} from "./money-input";
 import {saveMovementBatch} from "../../lib/movement-batch.mjs";
 
@@ -405,6 +406,27 @@ export function QuickMovementModal({
     }
   };
 
+  const useLocalText = (text:string) => {
+    const parsed=parseSpanishMovements(text,kind,categories.filter(c=>c.kind===kind).map(c=>c.name));
+    applyParsedResult(parsed, parsed.items?.length ? `Se detectaron ${parsed.items.length} movimientos sin Gemini.` : "Interpretación de respaldo.");
+  };
+
+  const useLocalPhoto = async () => {
+    if(!photoData)return false;
+    let worker:Awaited<ReturnType<typeof import("tesseract.js").createWorker>>|undefined;
+    try{
+      setAiStatus({ok:false,text:"Leyendo el comprobante con el respaldo. Puede tardar un momento…"});
+      const {createWorker}=await import("tesseract.js");
+      worker=await createWorker("spa");
+      const result=await worker.recognize(`data:${photoData.mimeType};base64,${photoData.base64}`);
+      const parsed=parseReceiptText(result.data.text,kind);
+      if(!parsed.amount){setNeedsConfirm(true);setAiStatus({ok:false,text:"No encontramos un total claro. Escribe el valor y el concepto; revisa tu comprobante."});return true;}
+      setAmount(String(parsed.amount));setNeedsConfirm(true);
+      setAiStatus({ok:false,text:"Encontramos un posible total en la foto. Revisa el valor y escribe el concepto antes de guardar."});
+      return true;
+    }catch{return false}finally{if(worker)await worker.terminate().catch(()=>{})}
+  };
+
   const analyzeWithAI = async (
     targetMode: "image" | "audio" | "text",
     overrideTranscript?: string,
@@ -433,6 +455,7 @@ export function QuickMovementModal({
         body: JSON.stringify(payload),
       });
       if (res.status === 413) {
+        if(targetMode === "image" && await useLocalPhoto()) return;
         setNeedsConfirm(true);
         setAiStatus({ ok: false, text: "La foto o el audio supera el tamaño permitido. Usa un archivo más pequeño." });
         return;
@@ -446,13 +469,14 @@ export function QuickMovementModal({
       if (json.ok && json.parsed) {
         applyParsedResult(json.parsed, json.warning);
       } else {
+        if(targetMode==="text" && (overrideTranscript ?? transcript).trim()){useLocalText((overrideTranscript ?? transcript).trim());return;}
+        if(targetMode==="image" && await useLocalPhoto())return;
         setNeedsConfirm(true);
-        setAiStatus({
-          ok: false,
-          text: json.error || "No fue posible analizar con IA. Completa valor y concepto abajo.",
-        });
+        setAiStatus({ok:false,text:targetMode==="audio" && speechAvailable ? "No pudimos interpretar el audio. Usa Dictado rápido para intentarlo sin Gemini, o escribe lo que dijiste." : json.error || "No fue posible analizar la foto. Completa valor y concepto abajo."});
       }
     } catch {
+      if(targetMode==="text" && (overrideTranscript ?? transcript).trim()){useLocalText((overrideTranscript ?? transcript).trim());return;}
+      if(targetMode==="image" && await useLocalPhoto())return;
       setNeedsConfirm(true);
       setAiStatus({
         ok: false,
@@ -582,11 +606,11 @@ export function QuickMovementModal({
         latest = combined.trim();
         setTranscript(latest);
       };
-      rec.onerror = () => setDictating(false);
+      rec.onerror = () => {setDictating(false);setAiStatus({ok:false,text:"No se pudo completar el dictado. Prueba «Usar audio con IA» o escribe el movimiento."})};
       rec.onend = () => {
         setDictating(false);
         if (!discardAudio.current && latest.trim()) {
-          void analyzeWithAI("text", latest.trim(), null);
+          useLocalText(latest.trim());
         }
       };
       speechRef.current = rec;
@@ -858,11 +882,11 @@ export function QuickMovementModal({
 
             {mode === "audio" && (
               <div className="fin-ai-panel fin-tab-pane">
-                <div className={`fin-audio-studio ${recording ? "is-recording" : ""}`}>
+                <div className={`fin-audio-studio ${recording || dictating ? "is-recording" : ""}`}>
                   <div className="fin-audio-top">
                     <span className="fin-audio-pill">
                       <Sparkles size={13} />
-                      <span>{recording ? "GRABANDO AUDIO" : analyzing ? "PROCESANDO IA" : "VOZ INTELIGENTE"}</span>
+                      <span>{recording || dictating ? "ESCUCHANDO" : analyzing ? "PROCESANDO IA" : "VOZ INTELIGENTE"}</span>
                     </span>
                     <time className="fin-audio-timer">{formatTimer(seconds)}</time>
                   </div>
@@ -874,36 +898,36 @@ export function QuickMovementModal({
                   </div>
 
                   <div className="fin-mic-orbit">
-                    {recording && <i className="fin-mic-ring" aria-hidden="true" />}
+                    {(recording || dictating) && <i className="fin-mic-ring" aria-hidden="true" />}
                     <button
                       type="button"
-                      className={`fin-mic-btn ${recording ? "is-recording" : ""}`}
-                      disabled={analyzing || dictating || (!recording && !aiConsent)}
-                      aria-label={recording ? "Detener grabación" : "Grabar audio"}
-                      onClick={recording ? stopRecording : () => void startRecording()}
+                      className={`fin-mic-btn ${recording || dictating ? "is-recording" : ""}`}
+                      disabled={analyzing || (!recording && !dictating && !aiConsent)}
+                      aria-label={recording || dictating ? "Detener grabación" : "Grabar audio"}
+                      onClick={recording ? stopRecording : dictating ? () => speechRef.current?.stop() : speechAvailable ? startDictation : () => void startRecording()}
                     >
-                      {analyzing ? <Loader2 size={24} className="fin-spin" /> : recording ? <Square size={20} /> : <Mic size={24} />}
+                      {analyzing ? <Loader2 size={24} className="fin-spin" /> : recording || dictating ? <Square size={20} /> : <Mic size={24} />}
                     </button>
                   </div>
 
                   <strong>
-                    {recording
-                      ? "Habla ahora… toca el botón rojo para detener"
+                    {recording || dictating
+                      ? "Habla ahora… toca el botón para detener"
                       : analyzing
                       ? "Analizando tu nota de voz…"
                       : "Toca el micrófono y di tu movimiento"}
                   </strong>
                   <small>Ej: «Gasté 45 mil en almuerzo hoy» o «Me pagaron 350 mil de diseño»</small>
 
-                  {speechAvailable && !recording && (
+                  {speechAvailable && !recording && !dictating && (
                     <button
                       type="button"
                       className="fin-dictate-btn"
                       disabled={analyzing || dictating || !aiConsent}
-                      onClick={startDictation}
+                      onClick={() => void startRecording()}
                     >
                       <Mic size={15} />
-                      <span>{dictating ? "Escuchando dictado…" : "Dictado rápido"}</span>
+                      <span>Usar audio con IA</span>
                     </button>
                   )}
                 </div>
@@ -920,7 +944,7 @@ export function QuickMovementModal({
                       type="button"
                       className="fin-lock-btn-secondary"
                       disabled={analyzing || !transcript.trim() || !aiConsent}
-                      onClick={() => void analyzeWithAI("text", transcript, null)}
+                      onClick={() => useLocalText(transcript.trim())}
                     >
                       <Sparkles size={15} />
                       <span>Detectar</span>
