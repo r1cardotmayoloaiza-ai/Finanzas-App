@@ -40,8 +40,9 @@ export async function login(form: FormData) {
   const password = String(form.get("password") || "");
   if (!email || !password) redirect("/auth?error=campos");
   let success = false;
-  try { const client = await createSupabaseServer(); const { error } = await client.auth.signInWithPassword({ email, password }); success = !error; } catch { /* Keep configuration errors generic. */ }
-  if (!success) redirect("/auth?error=acceso");
+  let invalidCredentials = false;
+  try { const client = await createSupabaseServer(); const { error } = await client.auth.signInWithPassword({ email, password }); success = !error; invalidCredentials = error?.code === 'invalid_credentials'; } catch { /* Keep configuration errors generic. */ }
+  if (!success) redirect(invalidCredentials ? "/auth?error=credenciales" : "/auth?error=acceso");
   redirect("/private");
 }
 
