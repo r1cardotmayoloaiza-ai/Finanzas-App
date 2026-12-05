@@ -134,6 +134,7 @@ export function QuickMovementModal({
   onClose,
   onSaved,
   onGoToAccounts,
+  tourMode,
 }: {
   open: boolean;
   initialKind: MovementKind;
@@ -145,10 +146,12 @@ export function QuickMovementModal({
   onClose: () => void;
   onSaved: () => void;
   onGoToAccounts: () => void;
+  tourMode?: EntryMode;
 }) {
   const supabase = useMemo(() => createBrowserClient(url, publicKey), [url, publicKey]);
   const [step, setStep] = useState<ModalStep>("amount");
   const [mode, setMode] = useState<EntryMode>("manual");
+  useEffect(() => { if (open && tourMode) setMode(tourMode); }, [open, tourMode]);
   const [kind, setKind] = useState<MovementKind>(initialKind);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -280,7 +283,7 @@ export function QuickMovementModal({
     setAccounts([]); setWorkspace("");
     setKind(initialKind);
     setAccountId(initialAccountId || "");
-    setMode("manual");
+    setMode(tourMode || "manual");
     setAmount(initialAmount ? String(initialAmount) : "");
     setDescription(initialDescription || "");
     setDate(bogotaToday());
@@ -725,7 +728,7 @@ export function QuickMovementModal({
   const numericAmountPreview = Number(amount);
 
   return (
-    <div className="fin-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="fin-modal-title">
+    <div className="fin-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="fin-modal-title" inert={!!tourMode} aria-hidden={tourMode ? true : undefined}>
       <div className="fin-modal-card">
         <div className="fin-modal-handle" aria-hidden="true" />
         <div className="fin-modal-head">
