@@ -761,3 +761,35 @@
 .fin-report-wrap{margin-top:16px}.fin-report-toggle{border:1px solid var(--fin-line,#34445d);border-radius:11px;background:transparent;color:var(--fin-blue,#83a7ff);font:inherit;font-weight:700;min-height:46px;padding:0 15px;cursor:pointer}.fin-report-form{display:grid;gap:12px;margin-top:14px;padding:16px;border:1px solid var(--fin-line,#34445d);border-radius:14px}.fin-report-form p{color:var(--fin-muted,#b6c4da);font-size:13px}.fin-report-form label{display:grid;gap:5px;color:var(--fin-ink,#eef3ff);font-size:13px;font-weight:700}.fin-report-form input,.fin-report-form select{width:100%;min-height:44px;padding:9px;border:1px solid var(--fin-line,#34445d);border-radius:9px;background:var(--fin-surface,#172338);color:var(--fin-ink,#eef3ff);font:inherit}.fin-report-form .fin-primary{margin-top:0}.fin-expired-page{align-items:start;padding-top:40px;padding-bottom:40px}.fin-admin-reports{display:grid;gap:12px;margin-top:20px}.fin-admin-reports article{display:grid;gap:12px;padding:16px;border:1px solid var(--admin-line);border-radius:14px;background:#0d1a2d}.fin-admin-reports article strong,.fin-admin-reports article small,.fin-admin-reports article span{display:block;overflow-wrap:anywhere}.fin-admin-reports article small,.fin-admin-reports article span{color:var(--admin-muted);font-size:13px}
 
 .fin-admin-activity{display:flex;align-items:center;gap:8px;color:#92b7df;font-size:12px;min-width:150px}.fin-admin-activity small,.fin-admin-activity strong{display:block}.fin-admin-activity small{color:var(--admin-muted);margin-bottom:3px}.fin-admin-activity strong{color:var(--admin-text);font-weight:600}.fin-admin-detail-grid{grid-template-columns:repeat(4,1fr)}@media(max-width:700px){.fin-admin-activity{grid-column:2/-1}.fin-admin-detail-grid{grid-template-columns:1fr}}
+/* Panel administrativo: resumen, actividad e identidad de cada cuenta. */
+.fin-admin{background:radial-gradient(ellipse at 100% 0%,#12345b 0,transparent 37%),#0a1628}
+.fin-admin-content{margin-top:40px}
+.fin-admin-title p{max-width:600px}
+.fin-admin-stats{gap:16px;margin:28px 0}
+.fin-admin-stats>div{position:relative;overflow:hidden;min-height:144px;padding:20px;border-radius:18px;gap:7px;box-shadow:0 12px 28px #020b1c1f}
+.fin-admin-stats>div::after{content:"";position:absolute;right:-23px;bottom:-50px;width:125px;height:125px;border:1px solid #ffffff20;border-radius:50%;box-shadow:0 0 0 24px #ffffff08}
+.fin-admin-stats>div svg{grid-row:1/4;position:relative;z-index:1;box-sizing:content-box;padding:10px;border-radius:12px;background:#ffffff1c;color:#fff}
+.fin-admin-stats>div span{font-size:14px;color:#e0eeff}
+.fin-admin-stats>div strong{font-size:34px;line-height:1.1;letter-spacing:-.03em}
+.fin-admin-stats>div small{color:#d8e7fa;font-size:12px}
+.fin-admin-stats>.stat-people{background:linear-gradient(135deg,#1b4eab,#123771);border-color:#4070bf}
+.fin-admin-stats>.stat-trial{background:linear-gradient(135deg,#5148a4,#373270);border-color:#716bc2}
+.fin-admin-stats>.stat-active{background:linear-gradient(135deg,#087c73,#09504f);border-color:#298f83}
+.fin-admin-stats>.stat-expired{background:linear-gradient(135deg,#9c523e,#69342d);border-color:#ad6a54}
+.fin-admin-panel{background:#14243b;border-color:#2b415d;box-shadow:0 14px 36px #020b1c18}
+.fin-admin-panel-head h2{letter-spacing:-.025em}
+.fin-admin-all-clear{display:flex;align-items:center;gap:12px;margin-top:18px;padding:15px 16px;background:#113a3b;border:1px solid #22675f;border-radius:13px;color:#76e5c0}
+.fin-admin-all-clear svg{flex:none}.fin-admin-all-clear strong,.fin-admin-all-clear small{display:block}.fin-admin-all-clear strong{font-size:14px}.fin-admin-all-clear small{color:#b0d7cf;margin-top:3px;font-size:12px}
+.fin-admin-list{border:0;border-radius:0;overflow:visible;display:grid;gap:9px}
+.fin-admin-user{border:1px solid #30435e!important;border-radius:14px;background:#102036;padding:16px;transition:background .18s,border-color .18s}
+.fin-admin-user:hover,.fin-admin-user.selected{background:#1a3554;border-color:#5687ba!important}
+.fin-admin-user:focus-visible{outline:2px solid #86f0d0;outline-offset:2px}
+.fin-admin-avatar{width:48px;height:48px;border-radius:50%;overflow:hidden;border:2px solid #54d7bb66;background:linear-gradient(145deg,#285b88,#1a385e);font-size:17px}
+.fin-admin-avatar img{width:100%;height:100%;object-fit:cover}
+.fin-admin-user-name strong{font-size:15px}.fin-admin-user-name small{font-size:12px;margin-top:4px}
+.fin-admin-activity{min-width:190px;background:#1a314c;border-radius:11px;padding:9px 11px;color:#7ddbc9}
+.fin-admin-activity svg{flex:none}.fin-admin-activity small{font-size:11px}.fin-admin-activity strong{font-size:12px}.fin-admin-activity em{display:block;margin-top:2px;color:#a5b9d1;font-style:normal;font-size:10px}
+.fin-admin-user-date{min-width:155px}.fin-admin-controls input:focus-visible,.fin-admin-controls select:focus-visible{outline:2px solid #8ee9d0;outline-offset:2px}
+@media(max-width:900px){.fin-admin-user{flex-wrap:wrap}.fin-admin-user-name{min-width:180px}}
+@media(max-width:700px){.fin-admin-stats{gap:10px}.fin-admin-stats>div{min-height:128px;padding:15px}.fin-admin-stats>div strong{font-size:29px}.fin-admin-stats>div svg{padding:8px}.fin-admin-user{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px 12px}.fin-admin-user-name{min-width:0}.fin-admin-activity{grid-column:1/-1;width:100%}.fin-admin-state{justify-self:start;grid-column:1/-1}.fin-admin-user-date{grid-column:1/-1;text-align:left;min-width:0}.fin-admin-panel{padding:18px}}
+@media(prefers-reduced-motion:reduce){.fin-admin-user{transition:none}}
