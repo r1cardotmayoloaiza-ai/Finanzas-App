@@ -31,7 +31,7 @@ export default function AuthForm({ error, status, googleEnabled, consentSaved = 
 
   const title = mode === "login" ? "Qué bueno verte de nuevo." : mode === "signup" ? "Comienza a tu manera." : "Recupera tu acceso.";
   return <div className="auth2-form-area"><span className="auth2-kicker">TU ESPACIO PERSONAL</span><h2>{title}</h2><p className="auth2-intro">{mode === "login" ? "Inicia sesión para continuar con tus finanzas." : mode === "signup" ? "Crea tu cuenta de prueba para empezar." : "Te enviaremos un enlace para crear una nueva contraseña."}</p>
-    {error && <p className="auth2-message error" role="alert">No pudimos completar la solicitud. Comprueba tus datos y vuelve a intentarlo.</p>}
+    {error && <div className="auth2-message error" role="alert">{error === 'credenciales' ? 'No pudimos iniciar sesión. Revisa tu correo y contraseña e inténtalo de nuevo.' : 'No pudimos completar la solicitud. Comprueba tus datos y vuelve a intentarlo.'}{mode === 'login' && (error === 'credenciales' || error === 'acceso') && <div className="auth2-error-signup">¿Aún no tienes una cuenta? <a href="/auth?mode=signup">Crear cuenta</a></div>}</div>}
     {status && <p className="auth2-message" role="status">Si corresponde, revisa tu correo o inicia sesión con tu nueva contraseña.</p>}
     <form className="auth2-form" onSubmit={()=>{ if (mode === "signup") markConsent(); }} action={mode === "login" ? login : mode === "signup" ? signup : requestReset}>
       {mode === "signup" && <div className="auth2-names"><label>Nombre<input name="first_name" required maxLength={60} autoComplete="given-name"/></label><label>Apellido<input name="last_name" required maxLength={60} autoComplete="family-name"/></label></div>}
