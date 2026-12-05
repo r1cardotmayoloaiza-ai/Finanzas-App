@@ -1,4 +1,4 @@
-.fin-tour{position:fixed;inset:0;z-index:110;color:#132e49;isolation:isolate}
+.fin-tour{position:fixed;inset:0;z-index:150;color:#132e49;isolation:isolate}
 .fin-tour *{box-sizing:border-box}
 .fin-tour-shade{position:absolute;inset:0;background:#07142bd9}
 .fin-tour-spot{position:fixed;border:2px solid #6ff1ce;border-radius:16px;box-shadow:0 0 0 100vmax #06142bdb,0 0 0 6px #53eac83b;pointer-events:none;transition:top .3s ease,left .3s ease,width .3s ease,height .3s ease}
@@ -9,3 +9,10 @@
 @media(max-width:760px){.fin-tour-card{right:16px;bottom:calc(88px + env(safe-area-inset-bottom));padding:17px 18px 12px;border-radius:21px;max-height:calc(100dvh - 110px)}.fin-tour-progress{margin:8px 0 14px}.fin-tour-avatar{width:57px;height:57px}.fin-tour-card h2{font-size:22px}.fin-tour-card>p{margin:12px 0;font-size:14px}.fin-tour-tip{font-size:12px;padding:9px 11px}.fin-tour-bottom{margin-top:12px}.fin-tour-skip{margin-top:5px}}
 @media(prefers-reduced-motion:reduce){.fin-tour-avatar,.fin-tour-mouth{animation:none}.fin-tour-spot,.fin-tour-progress span{transition:none}}
 .fin-tour-replay{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:14px;padding:10px 16px;border:1px solid var(--fin-line);border-radius:12px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.fin-tour-showcase .fin-tour-card{left:clamp(16px,3vw,44px);right:auto;top:24px;bottom:auto}
+@media(max-width:760px){
+ .fin-tour-showcase .fin-tour-card{left:12px;right:12px;top:max(10px,env(safe-area-inset-top));bottom:auto;width:auto;max-height:43dvh;padding:10px 14px;overflow:auto}
+ .fin-tour-showcase .fin-tour-progress{margin:4px 0 6px}.fin-tour-showcase .fin-tour-avatar{width:40px;height:40px}.fin-tour-showcase .fin-tour-avatar>span{width:18px;height:18px}.fin-tour-showcase .fin-tour-avatar>span svg{width:10px;height:10px}
+ .fin-tour-showcase .fin-tour-card h2{font-size:18px}.fin-tour-showcase .fin-tour-card>p{font-size:12px;line-height:1.4;margin:7px 0}.fin-tour-showcase .fin-tour-tip{font-size:11px;padding:6px 8px}.fin-tour-showcase .fin-tour-top button{width:30px;height:30px}.fin-tour-showcase .fin-tour-bottom{margin-top:7px}.fin-tour-showcase .fin-tour-bottom button{min-height:36px}.fin-tour-showcase .fin-tour-skip{margin-top:0;min-height:24px}
+ .fin-app[data-tour-active] .fin-modal-card{max-height:56dvh}
+}
