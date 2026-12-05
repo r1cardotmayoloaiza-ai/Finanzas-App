@@ -17,10 +17,10 @@ export function ContactIntro({name,email,url,publicKey,logout}:{name:string;emai
  }
  return <main className="fin-contact-intro"><section className="fin-contact-card" aria-labelledby="contact-title">
   <div className="fin-contact-brand"><img src="/finanza-isotipo.png" width="42" height="42" alt=""/><strong>FINANZA</strong></div>
-  <span className="fin-contact-kicker">BIENVENIDO A FINANZA</span><h1 id="contact-title">Empecemos por conocerte</h1><p>Confirma tu nombre y agrega un teléfono de contacto. Después continuaremos con tu perfil financiero.</p>
+  <span className="fin-contact-kicker">TU CUENTA FINANZA</span><h1 id="contact-title">Confirma tus datos</h1><p>Revisa tu nombre y agrega un teléfono de contacto para continuar.</p>
   <form onSubmit={submit} className="fin-contact-form">
    <label><span><UserRound size={17}/> Nombre completo</span><input name="name" autoComplete="name" minLength={2} maxLength={120} value={fullName} onChange={e=>setFullName(e.target.value)} required/></label>
-   <label><span><Mail size={17}/> Correo de Google</span><input type="email" value={email} readOnly aria-describedby="contact-email-note"/><small id="contact-email-note">Este es el correo de tu cuenta de Google.</small></label>
+   <label><span><Mail size={17}/> Correo de tu cuenta</span><input type="email" value={email} readOnly aria-describedby="contact-email-note"/><small id="contact-email-note">Este es el correo con el que ingresaste.</small></label>
    <label><span><Phone size={17}/> Teléfono de contacto</span><input type="tel" name="phone" autoComplete="tel" inputMode="tel" maxLength={24} placeholder="Ej. 300 123 4567" value={phone} onChange={e=>setPhone(e.target.value)} required/><small>Lo usaremos como dato de contacto. No se verifica por mensaje.</small></label>
    {error&&<p role="alert" className="fin-contact-error">{error}</p>}
    <button type="submit" disabled={busy}>{busy?'Guardando…':'Continuar'} <ArrowRight size={18}/></button>
