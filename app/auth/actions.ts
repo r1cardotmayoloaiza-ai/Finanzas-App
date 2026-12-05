@@ -52,8 +52,10 @@ export async function signup(form: FormData) {
   const last = String(form.get("last_name") || "").trim();
   if (!email || password.length < 8 || password !== String(form.get("confirm_password") || "") || !first || first.length > 60 || !last || last.length > 60 || form.get("test_conditions") !== "on" || form.get("test_privacy") !== "on") redirect("/auth?error=registro");
   let success = false;
-  try { const client = await createSupabaseServer(); const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: `${localAppUrl()}/auth/callback`, data: { first_name: first, last_name: last } } }); success = !error; } catch { /* Do not expose service details. */ }
+  let signedIn = false;
+  try { const client = await createSupabaseServer(); const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: `${localAppUrl()}/auth/callback`, data: { first_name: first, last_name: last } } }); success = !error; signedIn = !error && Boolean(data.session); } catch { /* Do not expose service details. */ }
   if (success) await persistConsentCookie();
+  if (signedIn) redirect('/private');
   redirect(success ? "/auth?status=registro" : "/auth?error=registro");
 }
 
