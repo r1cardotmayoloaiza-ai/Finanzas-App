@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServer } from "../../../../lib/supabase/server";
-import { parseSpanishMovementText, type ParsedMovement } from "../../../../lib/spanish-movement-parser";
+import { parseSpanishMovements, type ParsedMovement } from "../../../../lib/spanish-movement-parser";
 import { hasProcessingConsent } from "../../../../lib/ai-consent.mjs";
 import {generateGeminiJson,geminiMessage,GeminiError} from "../../../../lib/gemini-client.mjs";
 
@@ -210,13 +210,13 @@ export async function POST(request: NextRequest) {
     if (providerError) throw providerError;
   } catch (err) {
     if (body.transcript?.trim()) {
-      const fallback = parseSpanishMovementText(
+      const fallback = parseSpanishMovements(
         body.transcript,
         defaultKind,
         categories.filter((c) => c.kind === defaultKind).map((c) => c.name)
       );
       console.warn('Gemini movement failed, using local transcript:',err instanceof GeminiError?err.code:'unavailable');
-      return NextResponse.json({ ok: true, parsed: fallback, warning: `${geminiMessage(err)} El modo local solo interpreta un movimiento; registra cada gasto por separado.` });
+      return NextResponse.json({ ok: true, parsed: fallback, warning: `${geminiMessage(err)} Se utilizó la interpretación de respaldo; revisa cada dato detectado.` });
     }
     const code=err instanceof GeminiError?err.code:'unavailable';
     console.warn('Gemini movement failed:',code,err instanceof GeminiError?err.status:0);
@@ -224,12 +224,12 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.transcript?.trim()) {
-    const parsed = parseSpanishMovementText(
+    const parsed = parseSpanishMovements(
       body.transcript,
       defaultKind,
       categories.filter((c) => c.kind === defaultKind).map((c) => c.name)
     );
-    return NextResponse.json({ ok: true, parsed, warning: "El modo local solo interpreta un movimiento; registra cada gasto por separado." });
+    return NextResponse.json({ ok: true, parsed, warning: "Se utilizó la interpretación de respaldo; revisa cada dato detectado." });
   }
 
   return NextResponse.json(
