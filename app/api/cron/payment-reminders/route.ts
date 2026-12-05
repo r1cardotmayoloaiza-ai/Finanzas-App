@@ -30,11 +30,12 @@ export async function GET(request:Request){
      if(latestPayment.error||latestOccurrence.error)throw new Error('No se pudo comprobar el estado');
      if(!latestPayment.data||latestPayment.data.archived||latestOccurrence.data?.completed){const done=await db.from('push_delivery_attempts').update({status:'sent',updated_at:new Date().toISOString()}).match(filters);if(done.error)throw done.error;continue;}
      const body=reminder.offset===1?'Tienes un pago pendiente que venció ayer.':reminder.offset===0?'Tienes un pago programado para hoy.':`Tienes un pago programado en ${-reminder.offset} ${reminder.offset===-1?'día':'días'}.`;
-     await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth_key}},JSON.stringify({title:'FINANZA',body}),{TTL:86400});
+     await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth_key}},JSON.stringify({title:'FINANZA',body}),{TTL:86400,urgency:'high'});
      const done=await db.from('push_delivery_attempts').update({status:'sent',updated_at:new Date().toISOString()}).match(filters);if(done.error)throw done.error;sent++;
     }catch(err){failed++;const code=(err as {statusCode?:number})?.statusCode;if(code===404||code===410){await db.from('push_subscriptions').delete().eq('id',sub.id);}else await db.from('push_delivery_attempts').update({status:'failed',locked_until:new Date().toISOString(),updated_at:new Date().toISOString()}).match(filters);}
    }
   }}
+  console.info('Payment push job', {sent,failed});
   return Response.json({ok:failed===0,sent,failed},{status:failed?503:200,headers:{'Cache-Control':'no-store'}});
- }catch{return new Response('No se pudo completar el envío',{status:503});}
+ }catch{console.error('Payment push job failed');return new Response('No se pudo completar el envío',{status:503});}
 }
