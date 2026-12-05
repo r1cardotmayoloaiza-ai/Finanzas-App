@@ -60,7 +60,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
    nextRows=(result.data||[]).slice(0,pageSize) as Movement[];
    hasMore=(result.data||[]).length>pageSize;
   }else{
-   let q=db.from('operations').select('id,kind,description,occurred_on,reverses_id').eq('workspace_id',wid).order('occurred_on',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize);
+   let q=db.from('operations').select('id,kind,description,occurred_on,reverses_id,entries!inner(amount_cop)').eq('workspace_id',wid).neq('entries.amount_cop',0).order('occurred_on',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize);
    if(kind)q=q.eq('kind',kind);if(start)q=q.gte('occurred_on',start);if(end)q=q.lte('occurred_on',end);
    if(search)q=q.ilike('description',`%${search.replace(/[\\%_]/g,'\\$&')}%`);
    const result=await q;if(version!==request.current)return;
@@ -76,7 +76,8 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
     const ids = nextRows.map((r) => r.id);
     const ent = await db.from('entries').select('operation_id,account_id,amount_cop').in('operation_id', ids);
     if (version !== request.current) return;
-    if (!ent.error && ent.data) {
+    if (ent.error) {setRows([]);setRowAmounts({});setError('No fue posible cargar los valores de los movimientos. Inténtalo de nuevo.');setLoading(false);return;}
+    if (ent.data) {
       for (const row of nextRows) {
         const list = (ent.data as { operation_id: string; account_id: string; amount_cop: number }[]).filter((e) => e.operation_id === row.id);
         accountMap[row.id]=[...new Set(list.map(e=>accountNames.get(e.account_id)||'Cuenta no disponible'))];
