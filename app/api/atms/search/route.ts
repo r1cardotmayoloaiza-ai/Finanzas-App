@@ -136,14 +136,14 @@ async function findAtms(bounds:Place['bounds']):Promise<{points:ReturnType<typeo
  const centerLat=(south+north)/2,centerLon=(west+east)/2;
  // City boundary boxes can cover a large rural area. Search a useful radius around
  // the requested center so Overpass does less work and is less likely to time out.
- const radiusKm=Math.max(3,Math.min(10,Math.max(north-south,east-west)*55));
+ const radiusKm=Math.max(5,Math.min(18,Math.max(north-south,east-west)*75));
  const key=[centerLat,centerLon,radiusKm].map(value=>value.toFixed(3)).join(':');
  const cached=atmPointsCache.get(key);
  if(cached&&cached.expires>Date.now())return cached.value;
  const pending=atmPointsInFlight.get(key);
  if(pending)return pending;
  const lookup=(async()=>{
-  const query=`[out:json][timeout:15];(nwr(around:${Math.round(radiusKm*1000)},${centerLat},${centerLon})["amenity"="atm"];nwr(around:${Math.round(radiusKm*1000)},${centerLat},${centerLon})["amenity"="bank"]["atm"="yes"];);out center tags 400;`;
+  const query=`[out:json][timeout:15];(nwr(around:${Math.round(radiusKm*1000)},${centerLat},${centerLon})["amenity"="atm"];nwr(around:${Math.round(radiusKm*1000)},${centerLat},${centerLon})["atm"="yes"];);out center tags 500;`;
   let lastError='Los servicios de ubicaciones no respondieron.';
   // Prefer community-supported regional/independent services for an interactive app.
   // The global FOSSGIS instance discourages powering end-user websites directly.
