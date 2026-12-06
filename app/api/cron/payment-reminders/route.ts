@@ -26,10 +26,12 @@ export async function GET(request:Request){
     const claim=await db.rpc('claim_push_delivery',{p_subscription:sub.id,p_payment:payment.id,p_due:reminder.due,p_offset:reminder.offset});if(claim.error)throw claim.error;if(!claim.data)continue;
     const filters={subscription_id:sub.id,payment_id:payment.id,due_on:reminder.due,reminder_offset:reminder.offset};
     try{
-     const [latestPayment,latestOccurrence]=await Promise.all([db.from('scheduled_payments').select('archived').eq('id',payment.id).eq('owner_id',sub.owner_id).maybeSingle(),db.from('scheduled_payment_occurrences').select('completed').eq('payment_id',payment.id).eq('due_on',reminder.due).maybeSingle()]);
+     const [latestPayment,latestOccurrence]=await Promise.all([db.from('scheduled_payments').select('archived,title').eq('id',payment.id).eq('owner_id',sub.owner_id).maybeSingle(),db.from('scheduled_payment_occurrences').select('completed').eq('payment_id',payment.id).eq('due_on',reminder.due).maybeSingle()]);
      if(latestPayment.error||latestOccurrence.error)throw new Error('No se pudo comprobar el estado');
      if(!latestPayment.data||latestPayment.data.archived||latestOccurrence.data?.completed){const done=await db.from('push_delivery_attempts').update({status:'sent',updated_at:new Date().toISOString()}).match(filters);if(done.error)throw done.error;continue;}
-     const body=reminder.offset===1?'Tienes un pago pendiente que venció ayer.':reminder.offset===0?'Tienes un pago programado para hoy.':`Tienes un pago programado en ${-reminder.offset} ${reminder.offset===-1?'día':'días'}.`;
+     const name=typeof latestPayment.data.title==='string'?latestPayment.data.title.trim().replace(/\s+/g,' ').slice(0,100):'';
+     const subject=name||'un pago programado';
+     const body=reminder.offset===1?`Tienes pendiente ${subject}, que venció ayer.`:reminder.offset===0?`Hoy debes pagar ${subject}.`:`En ${-reminder.offset} ${reminder.offset===-1?'día':'días'} debes pagar ${subject}.`;
      await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth_key}},JSON.stringify({title:'FINANZA',body}),{TTL:86400,urgency:'high'});
      const done=await db.from('push_delivery_attempts').update({status:'sent',updated_at:new Date().toISOString()}).match(filters);if(done.error)throw done.error;sent++;
     }catch(err){failed++;const code=(err as {statusCode?:number})?.statusCode;if(code===404||code===410){await db.from('push_subscriptions').delete().eq('id',sub.id);}else await db.from('push_delivery_attempts').update({status:'failed',locked_until:new Date().toISOString(),updated_at:new Date().toISOString()}).match(filters);}
