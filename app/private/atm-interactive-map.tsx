@@ -7,21 +7,24 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 type Point={id:string;lat:number;lon:number;tags:Record<string,string>};
 type MapApi=typeof import('maplibre-gl');
 
-export function AtmInteractiveMap({position,points,onSelect}:{position:{lat:number;lon:number};points:Point[];onSelect:(point:Point)=>void}){
+export function AtmInteractiveMap({position,points,onSelect,onMapError}:{position:{lat:number;lon:number};points:Point[];onSelect:(point:Point)=>void;onMapError:(message:string)=>void}){
  const element=useRef<HTMLDivElement>(null);
  const map=useRef<MapLibreMap|null>(null);
  const api=useRef<MapApi|null>(null);
  const markers=useRef<InstanceType<MapApi['Marker']>[]>([]);
  const [ready,setReady]=useState(false);
  const select=useRef(onSelect);
+ const reportError=useRef(onMapError);
  useEffect(()=>{select.current=onSelect},[onSelect]);
+ useEffect(()=>{reportError.current=onMapError},[onMapError]);
 
  useEffect(()=>{
-  let mounted=true;
+  let mounted=true;let loaded=false;let timeout:ReturnType<typeof setTimeout>|undefined;
   void import('maplibre-gl').then(module=>{
    if(!mounted||!element.current)return;
    api.current=module;
    setReady(false);
+   module.setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs',import.meta.url).toString());
    const instance=new module.Map({
     container:element.current,
     style:'https://tiles.openfreemap.org/styles/fiord',
@@ -35,10 +38,12 @@ export function AtmInteractiveMap({position,points,onSelect}:{position:{lat:numb
    });
    instance.addControl(new module.NavigationControl({showCompass:false,visualizePitch:false}),'top-right');
    instance.addControl(new module.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),'top-right');
-   instance.on('load',()=>{instance.resize();setReady(true)});
+   instance.on('load',()=>{loaded=true;if(timeout)clearTimeout(timeout);instance.resize();setReady(true);reportError.current('')});
+   instance.on('error',event=>{if(!loaded&&event.error)reportError.current('No cargaron los datos del mapa. Comprueba la conexión e inténtalo otra vez.')});
    map.current=instance;
-  }).catch(()=>{});
-  return()=>{mounted=false;setReady(false);markers.current.forEach(marker=>marker.remove());markers.current=[];map.current?.remove();map.current=null;api.current=null};
+   timeout=setTimeout(()=>{if(!loaded)reportError.current('El mapa está tardando demasiado en cargar. Puedes abrir esta zona en Google Maps.')},18000);
+  }).catch(()=>reportError.current('No se pudo iniciar el mapa en este dispositivo. Puedes abrir esta zona en Google Maps.'));
+  return()=>{mounted=false;if(timeout)clearTimeout(timeout);setReady(false);markers.current.forEach(marker=>marker.remove());markers.current=[];map.current?.remove();map.current=null;api.current=null};
  },[position.lat,position.lon]);
 
  useEffect(()=>{

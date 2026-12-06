@@ -1,16 +1,108 @@
 "use client";
-import {useState} from 'react';
-import {LocateFixed,MapPin,ExternalLink,Landmark} from 'lucide-react';
+
+import {useState,type FormEvent} from 'react';
+import {LocateFixed,MapPin,ExternalLink,Landmark,Search,LoaderCircle} from 'lucide-react';
 import {AccountLogoIcon} from './bank-logo';
 import {matchesAtmNetwork,normalizeAtmText} from '../../lib/atm-networks.mjs';
 import {AtmInteractiveMap} from './atm-interactive-map';
 import {verifiedAtms} from '../../lib/verified-atms';
+
 type Point={id:string;lat:number;lon:number;tags:Record<string,string>};
+type Center={lat:number;lon:number};
+type Place={center:Center;bounds:[number,number,number,number];label:string};
+type OsmItem={type:string;id:number;lat?:number;lon?:number;center?:Center;tags?:Record<string,string>};
 const banks=['Todos','Lulo Bank','Nequi','dale!','Servibanca','Bancolombia','Davivienda','Banco de Bogotá','BBVA','Banco de Occidente','Banco Popular','AV Villas','Banco Agrario','Banco Caja Social','Bancamía','Itaú'];
 const official=[['Bancolombia','https://www.bancolombia.com/puntos-de-atencion/buscar-en-mapa'],['DAVIbank / Davivienda','https://www.davibank.com/cajeros/lista-de-cajeros-automaticos'],['Banco de Bogotá','https://portalst.bancodebogota.com.co/s/minisitios/canales/index.html'],['BBVA','https://www.bbva.com.co/personas/servicios-digitales/cajeros.html'],['Banco de Occidente','https://www.bancodeoccidente.com.co/wps/wcm/connect/banco-de-occidente/85eb7bad-3810-4ec8-9477-8ff420e4e3fb/cajeros-banco-de-occidente.pdf?CVID=mAgxc7Z&MOD=AJPERES'],['Bancamía / red BBVA','https://www.bancamia.com.co/wp-content/uploads/2026/03/PLANTILLA-CAJEROS-BBVA.pdf'],['Western Union','https://www.westernunion.com/co/es/faq-agent-locations.html']];
+
+function asPoints(items:OsmItem[]):Point[]{
+ return items.map(item=>({id:`${item.type}/${item.id}`,lat:item.lat??item.center?.lat,lon:item.lon??item.center?.lon,tags:item.tags||{}})).filter((item):item is Point=>typeof item.lat==='number'&&Number.isFinite(item.lat)&&typeof item.lon==='number'&&Number.isFinite(item.lon));
+}
+
+async function lookupPlace(query:string):Promise<Place>{
+ const key=`fin-atm-place:${normalizeAtmText(query)}`;
+ try{const cached=localStorage.getItem(key);if(cached){const value=JSON.parse(cached) as {saved:number;place:Place};if(Date.now()-value.saved<30*24*60*60*1000)return value.place}}catch{}
+ const params=new URLSearchParams({format:'jsonv2',countrycodes:'co',addressdetails:'1',limit:'1',q:`${query}, Colombia`});
+ const response=await fetch(`https://nominatim.openstreetmap.org/search?${params}`,{headers:{'Accept-Language':'es'},signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw new Error('No pudimos encontrar esa ciudad.');
+ const results=await response.json() as {lat:string;lon:string;display_name:string;boundingbox?:string[]}[];
+ const found=results[0];
+ if(!found)throw new Error('No encontramos esa ciudad en Colombia. Revisa el nombre e inténtalo otra vez.');
+ const bounds=found.boundingbox?.map(Number);
+ const place:Place={center:{lat:Number(found.lat),lon:Number(found.lon)},bounds:bounds?.length===4&&bounds.every(Number.isFinite)?[bounds[0],bounds[2],bounds[1],bounds[3]]:[Number(found.lat)-.1,Number(found.lon)-.1,Number(found.lat)+.1,Number(found.lon)+.1],label:found.display_name};
+ try{localStorage.setItem(key,JSON.stringify({saved:Date.now(),place}))}catch{}
+ return place;
+}
+
+async function lookupAtms(bounds:Place['bounds']):Promise<Point[]>{
+ const [south,west,north,east]=bounds;
+ const box=`${south},${west},${north},${east}`;
+ const cacheKey=`fin-atm-points:${box}`;
+ try{const cached=localStorage.getItem(cacheKey);if(cached){const value=JSON.parse(cached) as {saved:number;points:Point[]};if(Date.now()-value.saved<6*60*60*1000)return value.points}}catch{}
+ const query=`[out:json][timeout:30][bbox:${box}];(nwr["amenity"="atm"];nwr["amenity"="bank"]["atm"="yes"];);out center tags 500;`;
+ let lastError:unknown;
+ for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.nchc.org.tw/api/interpreter']){
+  try{
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(35000)});
+   if(!response.ok)continue;
+   const data=await response.json() as {elements?:OsmItem[]};
+   const points=asPoints(data.elements||[]);
+   try{localStorage.setItem(cacheKey,JSON.stringify({saved:Date.now(),points}))}catch{}
+   return points;
+  }catch(error){lastError=error}
+ }
+ throw lastError instanceof Error?lastError:new Error('El servicio de cajeros no respondió. Inténtalo de nuevo en un momento.');
+}
+
 export function AtmMap(){
- const [position,setPosition]=useState<{lat:number;lon:number}|null>(null),[points,setPoints]=useState<Point[]>([]),[selected,setSelected]=useState<Point|null>(null),[filter,setFilter]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos');
- const locate=()=>{if(!navigator.geolocation){setError('Este navegador no permite consultar tu ubicación.');return}setLoading(true);setError('');navigator.geolocation.getCurrentPosition(async ({coords})=>{const lat=coords.latitude,lon=coords.longitude;setPosition({lat,lon});setSelected(null);const manual:Point[]=verifiedAtms.filter(p=>Math.hypot((p.lat-lat)*111,(p.lon-lon)*111*Math.cos(lat*Math.PI/180))<=5).map(p=>({id:`verified/${p.id}`,lat:p.lat,lon:p.lon,tags:{name:p.name,operator:p.operator,'addr:street':p.address,source:p.source}}));setPoints(manual);try{const query=`[out:json][timeout:20];(nwr["amenity"="atm"](around:5000,${lat},${lon});nwr["amenity"="bank"]["atm"="yes"](around:5000,${lat},${lon}););out center tags;`;let data:{elements?:{type:string;id:number;lat?:number;lon?:number;center?:{lat:number;lon:number};tags?:Record<string,string>}[]}|null=null;for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(18000)});if(!response.ok)continue;data=await response.json();break}catch{}}if(!data)throw new Error();const found=(data.elements||[]).map((e:{type:string;id:number;lat?:number;lon?:number;center?:{lat:number;lon:number};tags?:Record<string,string>})=>({id:`${e.type}/${e.id}`,lat:e.lat??e.center?.lat,lon:e.lon??e.center?.lon,tags:e.tags||{}})).filter((e):e is Point=>typeof e.lat==='number'&&Number.isFinite(e.lat)&&typeof e.lon==='number'&&Number.isFinite(e.lon));setPoints([...manual,...found])}catch{setError('No pudimos consultar los cajeros cercanos. Inténtalo de nuevo.')}finally{setLoading(false)}},()=>{setLoading(false);setError('No pudimos acceder a tu ubicación. Revisa el permiso del navegador.')},{enableHighAccuracy:false,timeout:15000,maximumAge:120000})};
- const distance=(p:Point)=>{if(!position)return 0;const rad=Math.PI/180;const a=Math.sin((p.lat-position.lat)*rad/2)**2+Math.cos(position.lat*rad)*Math.cos(p.lat*rad)*Math.sin((p.lon-position.lon)*rad/2)**2;return 12742*Math.asin(Math.min(1,Math.sqrt(a)))};const normalize=normalizeAtmText;const shown=points.filter(p=>{const text=Object.values(p.tags).join(' ');const query=filter.trim().replace(/!$/,'');const selectedBank=bank.replace(/!$/,'');return matchesAtmNetwork(text,query)&&(bank==='Todos'||matchesAtmNetwork(text,selectedBank))}).sort((a,b)=>distance(a)-distance(b));
- return <section className="fin-atms"><div className="fin-panel"><span className="fin-eyebrow">ENCUENTRA UN PUNTO CERCANO</span><h2>Cajeros cerca de ti</h2><p>Encuentra cajeros cerca de ti y filtra por entidad.</p><label className="fin-atm-search">Buscar por banco o nombre<input className="fin-atm-filter" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Buscar cajero o banco"/></label><div className="fin-atm-bank-list" aria-label="Filtrar por banco">{banks.map(b=><button type="button" key={b} aria-pressed={bank===b} onClick={()=>{setBank(b);setSelected(null)}}>{b!=='Todos'&&<AccountLogoIcon name={b} className="fin-atm-bank-icon" fallback={<Landmark size={17}/>}/>}<span>{b}</span></button>)}</div><button className="fin-primary fin-atm-locate" onClick={locate} disabled={loading}><LocateFixed size={18}/>{loading?'Buscando…':'Usar mi ubicación'}</button><p className="fin-atm-note">Al buscar, las coordenadas de tu ubicación se comparten con OpenStreetMap y el servicio de búsqueda Overpass.</p>{error&&<p role="alert">{error}</p>}{position&&<div className="fin-atm-map-stage"><AtmInteractiveMap position={position} points={shown} onSelect={setSelected}/>{selected&&<div className="fin-atm-selected" role="dialog" aria-label="Detalle del cajero"><button type="button" className="fin-atm-selected-close" aria-label="Cerrar detalle" onClick={()=>setSelected(null)}>×</button><h3>{selected.tags.name||selected.tags.operator||selected.tags.brand||'Cajero automático'}</h3><p>{[selected.tags['addr:street'],selected.tags['addr:housenumber']].filter(Boolean).join(' ')||'Dirección no disponible en la fuente'} · {distance(selected).toFixed(1)} km</p><p>Entidad: {selected.tags.operator||selected.tags.brand||'No informada'}</p><p>Horario: {selected.tags.opening_hours||'No informado'} · Accesibilidad: {selected.tags.wheelchair==='yes'?'Indicada como accesible':selected.tags.wheelchair==='no'?'Indicada como no accesible':'Sin información'}</p><a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${selected.lat}%2C${selected.lon}`}>Cómo llegar con Google Maps <ExternalLink size={16}/></a></div>}</div>}<p className="fin-atm-note">Mapa y datos: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">colaboradores de OpenStreetMap</a>. La cobertura y los datos pueden estar incompletos.</p></div>{position&&<div className="fin-panel"><h3>Cajeros encontrados</h3><p>{shown.length} resultado(s) en un radio aproximado de 5 km.</p>{(bank==='Lulo Bank'||['lulo','lulo bank'].includes(normalize(filter.trim())))&&<p>Se muestran cajeros identificados como Servibanca o Lulo. Consulta el costo en la app de Lulo o en el cajero antes de retirar; no todos son gratuitos.</p>}{(bank==='Nequi'||normalize(filter.trim())==='nequi')&&<p>Para retiros con Nequi se muestran cajeros Bancolombia. Los corresponsales son puntos distintos.</p>}{(bank==='dale!'||normalize(filter.trim())==='dale')&&<p>Se muestran puntos identificados con la Red Aval o sus bancos. Confirma las condiciones en tu aplicación antes de retirar.</p>}<div className="fin-atm-results">{shown.map(p=><button key={p.id} onClick={()=>setSelected(p)} aria-pressed={selected?.id===p.id}><MapPin size={20}/><span><strong>{p.tags.name||p.tags.operator||p.tags.brand||'Cajero automático'}</strong><small>{[p.tags['addr:street'],p.tags['addr:housenumber']].filter(Boolean).join(' ')||'Dirección no registrada'} · {distance(p).toFixed(1)} km · Tarjetas: {p.tags['payment:visa']==='yes'?'Visa ':''}{p.tags['payment:mastercard']==='yes'?'Mastercard':''}{p.tags['payment:visa']!=='yes'&&p.tags['payment:mastercard']!=='yes'?'Sin información':''}</small></span></button>)}{!loading&&!shown.length&&<p>No hay resultados para esta búsqueda.</p>}</div></div>}<div className="fin-panel" hidden><h3>Consulta las fuentes oficiales</h3><p>Verifica dirección, horarios y servicios directamente con cada entidad.</p><div className="fin-atm-official">{official.map(([name,link])=><a key={name} href={link} target="_blank" rel="noopener noreferrer">{name}<ExternalLink size={16}/></a>)}</div><p className="fin-atm-note">Los corresponsales y agencias de giros no son necesariamente cajeros automáticos.</p></div></section>
+ const [position,setPosition]=useState<Center|null>(null),[points,setPoints]=useState<Point[]>([]),[selected,setSelected]=useState<Point|null>(null),[filter,setFilter]=useState(''),[city,setCity]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos'),[origin,setOrigin]=useState(''),[mapError,setMapError]=useState('');
+ const loadCity=async(event:FormEvent<HTMLFormElement>)=>{
+  event.preventDefault();const query=city.trim();if(!query)return;
+  setLoading(true);setError('');setSelected(null);setMapError('');setPoints([]);
+  try{
+   const place=await lookupPlace(query);setPosition(place.center);setOrigin(place.label.split(',').slice(0,2).join(', '));
+   const [south,west,north,east]=place.bounds;const area=(north-south)*(east-west);
+   const safeBounds:Place['bounds']=area>1.5?[place.center.lat-.12,place.center.lon-.12,place.center.lat+.12,place.center.lon+.12]:place.bounds;
+   const results=await lookupAtms(safeBounds);
+   const known=verifiedAtms.filter(point=>point.lat>=safeBounds[0]&&point.lat<=safeBounds[2]&&point.lon>=safeBounds[1]&&point.lon<=safeBounds[3]).map(point=>({id:`verified/${point.id}`,lat:point.lat,lon:point.lon,tags:{name:point.name,operator:point.operator,'addr:street':point.address,source:point.source}}));
+   setPoints([...known,...results]);
+   if(!results.length&&!known.length)setError('No encontramos cajeros etiquetados en los datos disponibles para esta zona. Prueba con otro barrio o una ciudad cercana.');
+  }catch(problem){setPosition(null);setPoints([]);setError(problem instanceof Error?problem.message:'No pudimos consultar esta ciudad. Inténtalo de nuevo.');}
+  finally{setLoading(false)}
+ };
+ const locate=()=>{
+  if(!navigator.geolocation){setError('Este navegador no permite consultar tu ubicación. También puedes buscar una ciudad arriba.');return}
+  setLoading(true);setError('');setSelected(null);setMapError('');
+  navigator.geolocation.getCurrentPosition(async({coords})=>{
+   const center={lat:coords.latitude,lon:coords.longitude};setPosition(center);setOrigin('tu ubicación');
+   const manual:Point[]=verifiedAtms.filter(p=>Math.hypot((p.lat-center.lat)*111,(p.lon-center.lon)*111*Math.cos(center.lat*Math.PI/180))<=5).map(p=>({id:`verified/${p.id}`,lat:p.lat,lon:p.lon,tags:{name:p.name,operator:p.operator,'addr:street':p.address,source:p.source}}));
+   try{setPoints([...manual,...await lookupAtms([center.lat-.06,center.lon-.06,center.lat+.06,center.lon+.06])])}catch{setPoints(manual);setError('No pudimos consultar los cajeros cercanos; puedes reintentar o buscar otra ciudad.');}
+   finally{setLoading(false)}
+  },()=>{setLoading(false);setError('No pudimos acceder a tu ubicación. Puedes buscar una ciudad sin activar el GPS.');},{enableHighAccuracy:false,timeout:15000,maximumAge:120000});
+ };
+ const distance=(point:Point)=>{if(!position)return 0;const rad=Math.PI/180;const a=Math.sin((point.lat-position.lat)*rad/2)**2+Math.cos(position.lat*rad)*Math.cos(point.lat*rad)*Math.sin((point.lon-position.lon)*rad/2)**2;return 12742*Math.asin(Math.min(1,Math.sqrt(a)))};
+ const query=filter.trim().replace(/!$/,'');const selectedBank=bank.replace(/!$/,'');
+ const shown=points.filter(point=>{const text=Object.values(point.tags).join(' ');return matchesAtmNetwork(text,query)&&(bank==='Todos'||matchesAtmNetwork(text,selectedBank))}).sort((a,b)=>distance(a)-distance(b));
+
+ return <section className="fin-atms">
+  <div className="fin-panel">
+   <span className="fin-eyebrow">EXPLORA PUNTOS EN COLOMBIA</span><h2>Cajeros en el mapa</h2>
+   <p>Busca una ciudad o barrio sin compartir la ubicación de tu teléfono. También puedes usar tu ubicación cuando quieras.</p>
+   <form className="fin-atm-city-search" onSubmit={loadCity}>
+    <label className="fin-atm-search">Ciudad o barrio<input className="fin-atm-filter" value={city} onChange={event=>setCity(event.target.value)} placeholder="Ej. Medellín o Barranquilla" autoComplete="off"/></label>
+    <button className="fin-primary fin-atm-locate" type="submit" disabled={loading||!city.trim()}>{loading?<LoaderCircle size={18} className="fin-spin"/>:<Search size={18}/>}Buscar en el mapa</button>
+   </form>
+   <label className="fin-atm-search">Filtrar por banco o red<input className="fin-atm-filter" value={filter} onChange={event=>setFilter(event.target.value)} placeholder="Ej. Bancolombia, Servibanca o Lulo"/></label>
+   <div className="fin-atm-bank-list" aria-label="Filtrar por entidad">{banks.map(item=><button type="button" key={item} aria-pressed={bank===item} onClick={()=>{setBank(item);setSelected(null)}}>{item!=='Todos'&&<AccountLogoIcon name={item} className="fin-atm-bank-icon" fallback={<Landmark size={17}/>}/>}<span>{item}</span></button>)}</div>
+   <button className="fin-secondary fin-atm-locate" type="button" onClick={locate} disabled={loading}><LocateFixed size={18}/>{loading?'Buscando…':'Usar mi ubicación'}</button>
+   <p className="fin-atm-note">La búsqueda por ciudad consulta OpenStreetMap y Overpass. El GPS solo se usa si eliges el botón de ubicación.</p>
+   {error&&<p className="fin-atm-error" role="alert">{error}</p>}
+   {position&&<div className="fin-atm-map-stage"><AtmInteractiveMap position={position} points={shown} onSelect={setSelected} onMapError={setMapError}/>
+    {mapError&&<div className="fin-atm-map-error" role="alert"><strong>El mapa no pudo cargar las calles.</strong><span>Puedes abrir esta zona en Google Maps mientras lo volvemos a intentar.</span><a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/cajeros+autom%C3%A1ticos+${encodeURIComponent(origin||`${position.lat},${position.lon}`)}/@${position.lat},${position.lon},14z`}>Abrir zona en Google Maps <ExternalLink size={16}/></a></div>}
+    {selected&&<div className="fin-atm-selected" role="dialog" aria-label="Detalle del cajero"><button type="button" className="fin-atm-selected-close" aria-label="Cerrar detalle" onClick={()=>setSelected(null)}>×</button><h3>{selected.tags.name||selected.tags.operator||selected.tags.brand||'Cajero automático'}</h3><p>{[selected.tags['addr:street'],selected.tags['addr:housenumber']].filter(Boolean).join(' ')||'Dirección no registrada en el mapa'} · {distance(selected).toFixed(1)} km {origin?`desde ${origin}`:''}</p><p>Entidad: {selected.tags.operator||selected.tags.brand||'No informada'}</p><p>Horario: {selected.tags.opening_hours||'No informado'} · Accesibilidad: {selected.tags.wheelchair==='yes'?'Indicada como accesible':selected.tags.wheelchair==='no'?'Indicada como no accesible':'Sin información'}</p><a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${selected.lat}%2C${selected.lon}`}>Cómo llegar con Google Maps <ExternalLink size={16}/></a></div>}
+   </div>}
+   <p className="fin-atm-note">Mapa y datos: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">colaboradores de OpenStreetMap</a>. La cobertura y las direcciones dependen de los datos disponibles.</p>
+  </div>
+  {position&&<div className="fin-panel"><div className="fin-atm-results-heading"><h3>Cajeros encontrados</h3><span>{shown.length} puntos</span></div><p>{origin?`Resultados en ${origin}.`:'Puntos cercanos a tu ubicación.'}</p>{(bank==='Lulo Bank'||['lulo','lulo bank'].includes(normalizeAtmText(filter.trim())))&&<p>La búsqueda muestra puntos identificados como Servibanca o Lulo cuando los datos disponibles los relacionan. Confirma los costos en la app o en el cajero antes de retirar.</p>}{(bank==='Nequi'||normalizeAtmText(filter.trim())==='nequi')&&<p>Para retiros con Nequi se muestran cajeros Bancolombia. Los corresponsales son puntos distintos.</p>}{(bank==='dale!'||normalizeAtmText(filter.trim())==='dale')&&<p>Se muestran puntos asociados a la Red Aval cuando los datos los identifican. Confirma las condiciones antes de retirar.</p>}<div className="fin-atm-results">{shown.map(point=><button key={point.id} onClick={()=>setSelected(point)} aria-pressed={selected?.id===point.id}><MapPin size={20}/><span><strong>{point.tags.name||point.tags.operator||point.tags.brand||'Cajero automático'}</strong><small>{[point.tags['addr:street'],point.tags['addr:housenumber']].filter(Boolean).join(' ')||'Dirección no registrada'} · {distance(point).toFixed(1)} km · {origin?`desde ${origin}`:'de distancia'} · Tarjetas: {point.tags['payment:visa']==='yes'?'Visa ':''}{point.tags['payment:mastercard']==='yes'?'Mastercard':''}{point.tags['payment:visa']!=='yes'&&point.tags['payment:mastercard']!=='yes'?'Sin información':''}</small></span></button>)}{!loading&&!shown.length&&<p>No hay puntos que coincidan con los filtros en esta zona.</p>}</div></div>}
+  <div className="fin-panel" hidden><h3>Fuentes de referencia</h3><p>Verifica direcciones, horarios y servicios directamente con cada entidad.</p><div className="fin-atm-official">{official.map(([name,link])=><a key={name} href={link} target="_blank" rel="noopener noreferrer">{name}<ExternalLink size={16}/></a>)}</div></div>
+ </section>;
 }
