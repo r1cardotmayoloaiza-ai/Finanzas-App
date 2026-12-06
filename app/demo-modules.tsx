@@ -3,7 +3,7 @@ import { useState } from "react";
 import { DemoCalculators } from "./demo-calculators";
 import { prioritize } from "../lib/profile-experience";
 import { ResponsiveContainer, BarChart, Bar, XAxis, Tooltip } from "recharts";
-import { ChevronDown, ChevronRight, LayoutDashboard, WalletCards, CalendarDays, TrendingUp, UserRound, Search, ArrowUpRight, Calculator, CheckCircle2, Target, Bot, Landmark, PiggyBank } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutDashboard, WalletCards, CalendarDays, TrendingUp, UserRound, Search, ArrowUpRight, Calculator, CheckCircle2, Target, Bot, Landmark, PiggyBank, MapPin } from "lucide-react";
 
 export const sections = [
   {title:"Inicio", icon:LayoutDashboard, items:["Inicio"]},
@@ -13,6 +13,7 @@ export const sections = [
   {title:"Bolsillo de ahorros", icon:PiggyBank, items:["Bolsillos de ahorro"]},
   {title:"Mi crecimiento", icon:TrendingUp, items:["Mi crecimiento","Ahorros","Metas de ventas","Mi patrimonio","Mi futuro financiero"]},
   {title:"Calendario", icon:CalendarDays, items:["Calendario"]},
+  {title:"Cajeros", icon:MapPin, items:["Cajeros"]},
   {title:"Asistente financiero", icon:Bot, items:["Asistente"]},
   {title:"Mi cuenta", icon:UserRound, items:["Mi cuenta","Mi perfil","Configuración","Suscripción","Referidos","Solicitar mejoras","Ayuda y soporte"]}
 ];
@@ -21,7 +22,7 @@ export const sectionFor = (active:string) => sections.find(section => section.it
 const displayName = (name:string) => ({"Mi dinero":"Resumen","Organización financiera":"Resumen","Mi crecimiento":"Resumen","Mi cuenta":"Resumen","Clientes y proveedores":"Contactos","Ahorros":"Sueños y metas","Deudas":"Deudas y préstamos","Recordatorios":"Compromisos"} as Record<string,string>)[name] || name;
 export function DemoNavigation({active,onNavigate,privateMode=false}:{active:string;onNavigate:(name:string)=>void;privateMode?:boolean}) {
   const selected=sectionFor(active)?.title;
-  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.map(({title,icon:Icon,items})=><button type="button" title={title} data-tour-nav={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(title==="Mi dinero"?"Movimientos":title==="Organización financiera"?(privateMode?"Presupuestos":"Cuentas por cobrar"):(privateMode&&title==="Mi crecimiento")?"Ahorros":items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
+  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.filter(section=>privateMode||section.title!=="Cajeros").map(({title,icon:Icon,items})=><button type="button" title={title} data-tour-nav={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(title==="Mi dinero"?"Movimientos":title==="Organización financiera"?(privateMode?"Presupuestos":"Cuentas por cobrar"):(privateMode&&title==="Mi crecimiento")?"Ahorros":items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
 }
 export function SectionNavigation({active,onNavigate,priorities=[],profile,privateMode=false}:{active:string;onNavigate:(name:string)=>void;priorities?:string[];profile?:string;privateMode?:boolean}) {
   const section=sectionFor(active); if(!section || section.items.length<2)return null;
