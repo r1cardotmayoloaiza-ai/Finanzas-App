@@ -145,7 +145,9 @@ async function findAtms(bounds:Place['bounds']):Promise<{points:ReturnType<typeo
  const lookup=(async()=>{
   const query=`[out:json][timeout:15];(nwr(around:${Math.round(radiusKm*1000)},${centerLat},${centerLon})["amenity"="atm"];nwr(around:${Math.round(radiusKm*1000)},${centerLat},${centerLon})["amenity"="bank"]["atm"="yes"];);out center tags 400;`;
   let lastError='Los servicios de ubicaciones no respondieron.';
-  for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.nchc.org.tw/api/interpreter']){
+  // Prefer community-supported regional/independent services for an interactive app.
+  // The global FOSSGIS instance discourages powering end-user websites directly.
+  for(const endpoint of ['https://overpass.osm.lat/api/interpreter','https://ovp.dresel.systems/api-sa/interpreter','https://overpass.private.coffee/api/interpreter']){
    try{
     const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','User-Agent':'FINANZA ATM locator/1.0'},body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(8500),cache:'no-store'});
     if(!response.ok){lastError=`El catálogo de cajeros respondió con el código ${response.status}.`;continue}
@@ -214,30 +216,12 @@ export async function GET(request:NextRequest){
   const limit=2500;
   return NextResponse.json({entries:matches.slice(0,limit),total:matches.length,truncated:matches.length>limit},{headers:{'Cache-Control':'public, max-age=300, stale-while-revalidate=3600'}});
  }
- if(mode==='nearby'){
-  const lat=Number(request.nextUrl.searchParams.get('lat'));
-  const lon=Number(request.nextUrl.searchParams.get('lon'));
-  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat< -5||lat>14||lon< -82||lon> -66)return NextResponse.json({error:'La ubicación no corresponde a Colombia.'},{status:400});
-  try{
-   const params=new URLSearchParams({format:'jsonv2',lat:String(lat),lon:String(lon),zoom:'10',addressdetails:'1'});
-   const response=await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`,{headers:{'Accept-Language':'es','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(7000),next:{revalidate:3600}});
-   if(!response.ok)throw new Error('No pudimos identificar la ciudad de tu ubicación.');
-   const result=await response.json() as {address?:Record<string,string>};
-   const address=result.address||{};
-   const city=address.city||address.town||address.municipality||address.village||address.county||'';
-   if(!city)return NextResponse.json({city:'',entries:[]},{headers:{'Cache-Control':'private, max-age=300'}});
-   const entries=directory.filter(entry=>directoryCityMatches(entry.city,city)).slice(0,2500);
-   return NextResponse.json({city,entries,total:entries.length},{headers:{'Cache-Control':'private, max-age=300, stale-while-revalidate=3600'}});
-  }catch(error){
-   return NextResponse.json({error:error instanceof Error?error.message:'No pudimos consultar el directorio cercano.'},{status:502});
-  }
- }
  if(mode==='points'){
   const raw=request.nextUrl.searchParams.get('bounds')?.split(',').map(Number)||[];
   if(raw.length!==4||!raw.every(Number.isFinite))return NextResponse.json({error:'La zona de búsqueda no es válida.'},{status:400});
   try{
    const result=await findAtms(raw as Place['bounds']);
-   return NextResponse.json(result,{headers:{'Cache-Control':'private, max-age=120'}});
+   return NextResponse.json(result,{headers:{'Cache-Control':'private, no-store'}});
   }catch{
    return NextResponse.json({points:[],error:'El servicio de ubicaciones no respondió. El mapa sigue disponible; puedes volver a intentar.'},{status:200});
   }
