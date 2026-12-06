@@ -57,7 +57,7 @@ export function AtmMap(){
    setPoints(known);
    if(!hasLocalMatch)void fetchApifyFallback(query,requestedEntity);
    void (async()=>{try{
-    const pointsResponse=await fetch(`/api/atms/search?mode=points&bounds=${encodeURIComponent(safeBounds.join(','))}`,{signal:AbortSignal.timeout(22000)});
+    const pointsResponse=await fetch(`/api/atms/search?mode=points&bounds=${encodeURIComponent(safeBounds.join(','))}`,{signal:AbortSignal.timeout(28000)});
     const result=await pointsResponse.json() as {points?:Point[];error?:string};
     if(!pointsResponse.ok)throw new Error(result.error||'No pudimos consultar las ubicaciones.');
     const results=result.points||[];setPoints(current=>[...known,...results,...current.filter(point=>point.id.startsWith('apify/'))]);
@@ -75,7 +75,7 @@ export function AtmMap(){
    const manual:Point[]=verifiedAtms.filter(p=>Math.hypot((p.lat-center.lat)*111,(p.lon-center.lon)*111*Math.cos(center.lat*Math.PI/180))<=5).map(p=>({id:`verified/${p.id}`,lat:p.lat,lon:p.lon,tags:{name:p.name,operator:p.operator,'addr:street':p.address,source:p.source}}));
    try{
     const bounds=[center.lat-.06,center.lon-.06,center.lat+.06,center.lon+.06];
-    const response=await fetch(`/api/atms/search?mode=points&bounds=${encodeURIComponent(bounds.join(','))}`,{signal:AbortSignal.timeout(22000)});
+    const response=await fetch(`/api/atms/search?mode=points&bounds=${encodeURIComponent(bounds.join(','))}`,{signal:AbortSignal.timeout(28000)});
     const data=await response.json() as {points?:Point[];error?:string};
     if(!response.ok)throw new Error(data.error||'No pudimos consultar los cajeros cercanos.');
     setPoints([...manual,...(data.points||[])]);if(!(data.points||[]).length&&!manual.length)setError(data.error||'No hay cajeros registrados cerca de esta ubicación.');

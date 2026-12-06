@@ -10,11 +10,7 @@
 
 ## Conector opcional de Apify
 
-Configurar en el servidor (`.env.local` o variables de Vercel):
-
-- `APIFY_API_TOKEN`: token secreto de la cuenta.
-- `APIFY_ATM_ACTOR_ID`: ID o `usuario~actor` del Actor.
-- `APIFY_ATM_INPUT_TEMPLATE`: JSON compatible con el esquema de entrada de ese Actor. Puede usar `{{query}}`, `{{city}}`, `{{bank}}` y `{{country}}`.
+Configurar una sola variable en el servidor (`.env.local` o Vercel): `APIFY_ATM_CONFIG`. Su valor es un objeto JSON con `token`, `actorId` y, opcionalmente, `inputTemplate`. La plantilla debe coincidir con el esquema del Actor y puede usar `{{query}}`, `{{city}}`, `{{bank}}` y `{{country}}`. El formato listo para copiar está en `.env.example`. Por compatibilidad se siguen aceptando las variables anteriores separadas, pero no hacen falta para una instalación nueva.
 
 El Actor debe consultar fuentes oficiales o autorizadas y devolver un arreglo de registros con, idealmente, nombre, banco/red, dirección, ciudad, departamento, latitud, longitud y URL de fuente. Se aceptan alias comunes como `title`, `operator`, `formattedAddress`, `latitude`, `longitude` o coordenadas GeoJSON `[longitud, latitud]`. Los puntos fuera de Colombia se descartan. Direcciones sin coordenadas aparecen como resultados y solo se dibujan al geocodificarse con precisión suficiente.
 
