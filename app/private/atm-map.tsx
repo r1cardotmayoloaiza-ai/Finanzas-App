@@ -15,7 +15,7 @@ const banks=['Todos','Bancolombia','Nequi','dale!','Red Aval / ATH','Servibanca'
 const official=[['Bancolombia','https://www.bancolombia.com/puntos-de-atencion/buscar-en-mapa'],['DAVIbank / Davivienda','https://www.davibank.com/cajeros/lista-de-cajeros-automaticos'],['Banco de Bogotá','https://portalst.bancodebogota.com.co/s/minisitios/canales/index.html'],['BBVA','https://www.bbva.com.co/personas/servicios-digitales/cajeros.html'],['Banco de Occidente','https://www.bancodeoccidente.com.co/wps/wcm/connect/banco-de-occidente/85eb7bad-3810-4ec8-9477-8ff420e4e3fb/cajeros-banco-de-occidente.pdf?CVID=mAgxc7Z&MOD=AJPERES'],['Bancamía / red BBVA','https://www.bancamia.com.co/wp-content/uploads/2026/03/PLANTILLA-CAJEROS-BBVA.pdf'],['Western Union','https://www.westernunion.com/co/es/faq-agent-locations.html']];
 
 export function AtmMap(){
- const [position,setPosition]=useState<Center|null>(null),[points,setPoints]=useState<Point[]>([]),[directory,setDirectory]=useState<DirectoryAtm[]>([]),[directoryNotice,setDirectoryNotice]=useState(''),[apifyEntries,setApifyEntries]=useState<DirectoryAtm[]>([]),[apifyStatus,setApifyStatus]=useState(''),[apifyLoading,setApifyLoading]=useState(false),[selected,setSelected]=useState<Point|null>(null),[filter,setFilter]=useState(''),[city,setCity]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos'),[origin,setOrigin]=useState(''),[mapError,setMapError]=useState(''),[geocodingId,setGeocodingId]=useState('');
+ const [position,setPosition]=useState<Center|null>(null),[points,setPoints]=useState<Point[]>([]),[directory,setDirectory]=useState<DirectoryAtm[]>([]),[apifyEntries,setApifyEntries]=useState<DirectoryAtm[]>([]),[apifyStatus,setApifyStatus]=useState(''),[apifyLoading,setApifyLoading]=useState(false),[selected,setSelected]=useState<Point|null>(null),[filter,setFilter]=useState(''),[city,setCity]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos'),[origin,setOrigin]=useState(''),[mapError,setMapError]=useState(''),[geocodingId,setGeocodingId]=useState('');
  const lastAddressLookup=useRef(0);
  const apifyRequestId=useRef(0);
  const [directoryLimit,setDirectoryLimit]=useState(40);
@@ -37,7 +37,7 @@ export function AtmMap(){
  };
  const loadCity=async(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();const query=city.trim();if(!query)return;
-  apifyRequestId.current++;setApifyLoading(false);setLoading(true);setError('');setDirectoryNotice('');setSelected(null);setMapError('');setPoints([]);setDirectory([]);setApifyEntries([]);setApifyStatus('');setOrigin(query);setDirectoryLimit(40);
+  apifyRequestId.current++;setApifyLoading(false);setLoading(true);setError('');setSelected(null);setMapError('');setPoints([]);setDirectory([]);setApifyEntries([]);setApifyStatus('');setOrigin(query);setDirectoryLimit(40);
   let directoryCount=0;
   try{
    const directoryResponse=await fetch(`/api/atms/search?mode=directory&city=${encodeURIComponent(query)}`,{signal:AbortSignal.timeout(10000)});
@@ -57,7 +57,7 @@ export function AtmMap(){
    setPoints(known);
    if(!hasLocalMatch)void fetchApifyFallback(query,requestedEntity);
    void (async()=>{try{
-    const pointsResponse=await fetch(`/api/atms/search?mode=points&bounds=${encodeURIComponent(safeBounds.join(','))}`,{signal:AbortSignal.timeout(28000)});
+    const pointsResponse=await fetch(`/api/atms/search?mode=points&bounds=${encodeURIComponent(safeBounds.join(','))}`,{cache:'no-store',signal:AbortSignal.timeout(28000)});
     const result=await pointsResponse.json() as {points?:Point[];error?:string};
     if(!pointsResponse.ok)throw new Error(result.error||'No pudimos consultar las ubicaciones.');
     const results=result.points||[];setPoints(current=>[...known,...results,...current.filter(point=>point.id.startsWith('apify/'))]);
@@ -66,36 +66,20 @@ export function AtmMap(){
   }catch(problem){setPosition(null);setPoints([]);setOrigin(query);setError(directoryCount?`No pudimos centrar el mapa ahora. Encontramos ${directoryCount} direcciones del directorio abajo; puedes abrir cualquiera en Google Maps.`:problem instanceof Error?problem.message:'No pudimos buscar esa ciudad. Revisa el nombre e inténtalo de nuevo.');}
   finally{setLoading(false)}
  };
- const loadNearbyDirectory=async(center:Center)=>{
-  try{
-   const params=new URLSearchParams({mode:'nearby',lat:String(center.lat),lon:String(center.lon)});
-   const response=await fetch(`/api/atms/search?${params}`,{signal:AbortSignal.timeout(9000)});
-   const data=await response.json() as {city?:string;entries?:DirectoryAtm[]};
-   if(!response.ok||!data.entries?.length)return false;
-   setDirectory(data.entries);setOrigin(data.city||'tu ubicación');
-   setDirectoryNotice(`El catálogo del mapa no respondió. Encontramos ${data.entries.length} direcciones de cajeros en ${data.city}; toca «Ver en el mapa» en una dirección para colocar su pin.`);
-   return true;
-  }catch{return false}
- };
  const locate=()=>{
   apifyRequestId.current++;setApifyLoading(false);setApifyEntries([]);setApifyStatus('');
   if(!navigator.geolocation){setError('Este navegador no permite consultar tu ubicación. También puedes buscar una ciudad arriba.');return}
-  setLoading(true);setError('');setDirectoryNotice('');setDirectory([]);setSelected(null);setMapError('');
+  setLoading(true);setError('');setDirectory([]);setSelected(null);setMapError('');
   navigator.geolocation.getCurrentPosition(async({coords})=>{
    const center={lat:coords.latitude,lon:coords.longitude};setPosition(center);setOrigin('tu ubicación');
    const manual:Point[]=verifiedAtms.filter(p=>Math.hypot((p.lat-center.lat)*111,(p.lon-center.lon)*111*Math.cos(center.lat*Math.PI/180))<=5).map(p=>({id:`verified/${p.id}`,lat:p.lat,lon:p.lon,tags:{name:p.name,operator:p.operator,'addr:street':p.address,source:p.source}}));
    try{
     const bounds=[center.lat-.06,center.lon-.06,center.lat+.06,center.lon+.06];
-    const response=await fetch(`/api/atms/search?mode=points&bounds=${encodeURIComponent(bounds.join(','))}`,{signal:AbortSignal.timeout(28000)});
+    const response=await fetch(`/api/atms/search?mode=points&bounds=${encodeURIComponent(bounds.join(','))}`,{cache:'no-store',signal:AbortSignal.timeout(28000)});
     const data=await response.json() as {points?:Point[];error?:string};
     if(!response.ok)throw new Error(data.error||'No pudimos consultar los cajeros cercanos.');
-    setPoints([...manual,...(data.points||[])]);
-    if(!(data.points||[]).length&&!manual.length){const found=await loadNearbyDirectory(center);if(!found)setError(data.error||'No hay cajeros registrados cerca de esta ubicación.');}
-   }catch(problem){
-    setPoints(manual);
-    if(!manual.length&&await loadNearbyDirectory(center))setError('');
-    else setError(problem instanceof Error?problem.message:'No pudimos consultar los cajeros cercanos; puedes reintentar o buscar una ciudad.');
-   }
+    setPoints([...manual,...(data.points||[])]);if(!(data.points||[]).length&&!manual.length)setError(data.error||'No hay cajeros registrados cerca de esta ubicación.');
+   }catch(problem){setPoints(manual);setError(problem instanceof Error?problem.message:'No pudimos consultar los cajeros cercanos; puedes reintentar o buscar una ciudad.')}
    finally{setLoading(false)}
   },()=>{setLoading(false);setError('No pudimos acceder a tu ubicación. Puedes buscar una ciudad sin activar el GPS.');},{enableHighAccuracy:false,timeout:15000,maximumAge:120000});
  };
@@ -142,7 +126,6 @@ export function AtmMap(){
    <button className="fin-secondary fin-atm-locate" type="button" onClick={locate} disabled={loading}><LocateFixed size={18}/>{loading?'Buscando…':'Usar mi ubicación'}</button>
    <p className="fin-atm-note">El mapa conserva su estilo propio. FINANZA consulta primero los directorios disponibles y, cuando no hay coincidencias para el banco o la ciudad, intenta usar el respaldo conectado en el servidor. También puedes abrir una dirección en Google Maps, sin API de pago.</p>
    {(apifyLoading||apifyStatus)&&<div className="fin-atm-apify-status" role="status">{apifyLoading&&<LoaderCircle size={16} className="fin-spin"/>}<span>{apifyStatus}</span></div>}
-   {directoryNotice&&<div className="fin-atm-apify-status" role="status"><MapPin size={16}/><span>{directoryNotice}</span></div>}
    {error&&<div className="fin-atm-error" role="alert"><p>{error}</p>{!position&&city.trim()&&<a target="_blank" rel="noopener noreferrer" href={externalSearchUrl}>Buscar esta zona en Google Maps <ExternalLink size={16}/></a>}</div>}
    {position&&<div className="fin-atm-map-stage"><AtmInteractiveMap position={position} points={shown} onSelect={setSelected} onMapError={setMapError}/>
     {mapError&&<div className="fin-atm-map-error" role="alert"><strong>El mapa no pudo cargar las calles.</strong><span>Puedes abrir esta zona en Google Maps mientras lo volvemos a intentar.</span><a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/cajeros+autom%C3%A1ticos+${encodeURIComponent(origin||`${position.lat},${position.lon}`)}/@${position.lat},${position.lon},14z`}>Abrir zona en Google Maps <ExternalLink size={16}/></a></div>}
@@ -151,7 +134,7 @@ export function AtmMap(){
    <p className="fin-atm-note">Mapa y datos: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">colaboradores de OpenStreetMap</a>. La cobertura y las direcciones dependen de los datos disponibles.</p>
   </div>
   {(directory.length>0||apifyEntries.length>0)&&<div className="fin-panel"><div className="fin-atm-results-heading"><h3>Ubicaciones encontradas</h3><span>{shownDirectory.length} cajeros</span></div><p>Resultados de los listados locales y, si fue necesario, del respaldo externo. Comprueba la vigencia de la dirección antes de desplazarte.</p><div className="fin-atm-directory-list">{shownDirectory.slice(0,directoryLimit).map(entry=>{const destination=[entry.name,entry.address,entry.city,entry.department,'Colombia'].filter(Boolean).join(', ');const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;return <article className="fin-atm-directory-item" key={entry.id}><div className="fin-atm-directory-copy"><strong>{entry.name}</strong><small>{entry.address||'Dirección no proporcionada'} · {entry.city}{entry.department?`, ${entry.department}`:''}</small><small>{entry.source}{entry.sourceUrl&&<> · <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">Ver fuente <ExternalLink size={13}/></a></>}</small></div><div className="fin-atm-directory-actions"><button type="button" className="fin-secondary" disabled={geocodingId===entry.id||!entry.address&&!(typeof entry.lat==='number'&&typeof entry.lon==='number')} onClick={()=>void openDirectoryEntry(entry)}>{geocodingId===entry.id?<LoaderCircle size={16} className="fin-spin"/>:<MapPin size={16}/>}Ver en el mapa</button><a href={mapsUrl} target="_blank" rel="noopener noreferrer">Cómo llegar <ExternalLink size={15}/></a></div></article>})}</div>{shownDirectory.length>directoryLimit&&<button className="fin-secondary fin-atm-more" type="button" onClick={()=>setDirectoryLimit(value=>value+40)}>Ver más ubicaciones ({shownDirectory.length-directoryLimit} restantes)</button>}<p className="fin-atm-note">Los pines se dibujan solo cuando la fuente entrega coordenadas o la dirección puede geocodificarse con precisión suficiente. Los listados locales conservan sus fechas de corte.</p></div>}
-  {position&&<div className="fin-panel"><div className="fin-atm-results-heading"><h3>Cajeros con pin en el mapa</h3><span>{shown.length} puntos</span></div><p>{origin?`Resultados con coordenadas en ${origin}.`:'Resultados con coordenadas cerca de tu ubicación.'}</p>{networkForAtmEntity(bank)&&!['Lulo Bank','Nequi','dale!'].includes(bank)&&<p>{bank} tiene relación publicada con la red {networkForAtmEntity(bank)}. La compatibilidad y las tarifas dependen de cada cajero y tarjeta.</p>}<div className="fin-atm-results">{shown.map(point=><button key={point.id} onClick={()=>setSelected(point)} aria-pressed={selected?.id===point.id}><MapPin size={20}/><span><strong>{point.tags.name||point.tags.operator||point.tags.brand||'Cajero automático'}</strong><small>{[point.tags['addr:street'],point.tags['addr:housenumber']].filter(Boolean).join(' ')||'Dirección no registrada'} · {distance(point).toFixed(1)} km · {point.tags['location:precision']==='aproximada'?'Ubicación aproximada desde el directorio':`Fuente: ${point.tags.source||'OpenStreetMap'}`}</small></span></button>)}{!loading&&!shown.length&&<div className="fin-atm-empty"><p>El mapa está centrado. Las direcciones del directorio aparecen arriba; sus fuentes no publican coordenadas para dibujar todos esos pines.</p><a href={externalSearchUrl} target="_blank" rel="noopener noreferrer">Buscar cajeros en Google Maps <ExternalLink size={16}/></a></div>}</div></div>}
+  {position&&shown.length>0&&<div className="fin-panel"><div className="fin-atm-results-heading"><h3>Cajeros en el mapa</h3><span>{shown.length} puntos</span></div><p>{origin?`Cajeros ubicados en ${origin}.`:'Cajeros ubicados cerca de tu ubicación.'}</p>{networkForAtmEntity(bank)&&!['Lulo Bank','Nequi','dale!'].includes(bank)&&<p>{bank} tiene relación publicada con la red {networkForAtmEntity(bank)}. La compatibilidad y las tarifas dependen de cada cajero y tarjeta.</p>}<div className="fin-atm-results">{shown.map(point=><button key={point.id} onClick={()=>setSelected(point)} aria-pressed={selected?.id===point.id}><MapPin size={20}/><span><strong>{point.tags.name||point.tags.operator||point.tags.brand||'Cajero automático'}</strong><small>{[point.tags['addr:street'],point.tags['addr:housenumber']].filter(Boolean).join(' ')||'Dirección no registrada'} · {distance(point).toFixed(1)} km · {point.tags['location:precision']==='aproximada'?'Ubicación aproximada desde el directorio':`Fuente: ${point.tags.source||'OpenStreetMap'}`}</small></span></button>)}</div></div>}
   <div className="fin-panel" hidden><h3>Fuentes de referencia</h3><p>Verifica direcciones, horarios y servicios directamente con cada entidad.</p><div className="fin-atm-official">{official.map(([name,link])=><a key={name} href={link} target="_blank" rel="noopener noreferrer">{name}<ExternalLink size={16}/></a>)}</div></div>
  </section>;
 }
