@@ -11,6 +11,8 @@ type Place={center:Center;bounds:[number,number,number,number];label:string};
 type OsmItem={type:string;id:number;lat?:number;lon?:number;center?:Center;tags?:Record<string,string>};
 type DirectoryEntry={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string};
 const directory=atmDirectory as DirectoryEntry[];
+const atmPointsCache=new Map<string,{expires:number;value:{points:ReturnType<typeof asPoints>;error:string}}>();
+const atmPointsInFlight=new Map<string,Promise<{points:ReturnType<typeof asPoints>;error:string}>>();
 type ApifyAtm={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string;bank:string;lat?:number;lon?:number};
 type ApifyResponse={entries:ApifyAtm[];points:ReturnType<typeof asPoints>;source:string;configured:boolean;error?:string};
 const apifySearchCache=new Map<string,{expires:number;value:ApifyResponse}>();
@@ -77,8 +79,14 @@ function normalizeApifyItems(raw:unknown[],city:string,bank:string,actorId:strin
 }
 
 async function searchApifyAtms(city:string,bank:string):Promise<ApifyResponse>{
- const token=process.env.APIFY_API_TOKEN?.trim();
- const actorId=process.env.APIFY_ATM_ACTOR_ID?.trim();
+ let bundledConfig:{token?:unknown;actorId?:unknown;inputTemplate?:unknown}|undefined;
+ const rawConfig=process.env.APIFY_ATM_CONFIG?.trim();
+ if(rawConfig){
+  try{const parsed=JSON.parse(rawConfig) as unknown;if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error();bundledConfig=parsed as {token?:unknown;actorId?:unknown;inputTemplate?:unknown}}
+  catch{return {entries:[],points:[],source:'Apify',configured:true,error:'APIFY_ATM_CONFIG debe ser un objeto JSON válido.'}}
+ }
+ const token=String(bundledConfig?.token||process.env.APIFY_API_TOKEN||'').trim();
+ const actorId=String(bundledConfig?.actorId||process.env.APIFY_ATM_ACTOR_ID||'').trim();
  if(!token||!actorId)return {entries:[],points:[],source:'Apify',configured:false};
  if(!/^[A-Za-z0-9~_.-]{3,120}$/.test(actorId))return {entries:[],points:[],source:'Apify',configured:true,error:'El ID del Actor de Apify no tiene un formato válido.'};
  const cleanCity=city.trim().slice(0,100);
@@ -86,9 +94,11 @@ async function searchApifyAtms(city:string,bank:string):Promise<ApifyResponse>{
  const key=normalizeAtmText(`${actorId}|${cleanCity}|${cleanBank}`);
  const cached=apifySearchCache.get(key);
  if(cached&&cached.expires>Date.now())return cached.value;
- let input:unknown={query:'Cajeros {{bank}} en {{city}}, {{country}}',city:'{{city}}',bank:'{{bank}}',country:'Colombia',maxResults:30};
+ let input:unknown=bundledConfig?.inputTemplate??{query:'Cajeros {{bank}} en {{city}}, {{country}}',city:'{{city}}',bank:'{{bank}}',country:'Colombia',maxResults:30};
  const rawTemplate=process.env.APIFY_ATM_INPUT_TEMPLATE?.trim();
- if(rawTemplate){
+ if(typeof input==='string'){
+  try{input=JSON.parse(input)}catch{return {entries:[],points:[],source:`Actor de Apify: ${actorId}`,configured:true,error:'La plantilla JSON dentro de APIFY_ATM_CONFIG no es válida.'}}
+ }else if(!bundledConfig?.inputTemplate&&rawTemplate){
   try{input=JSON.parse(rawTemplate)}catch{return {entries:[],points:[],source:`Actor de Apify: ${actorId}`,configured:true,error:'APIFY_ATM_INPUT_TEMPLATE debe contener JSON válido.'}}
  }
  input=applyTemplate(input,{query:`Cajeros ${cleanBank||'automáticos'} en ${cleanCity}, Colombia`,city:cleanCity,bank:cleanBank,country:'Colombia'});
@@ -121,24 +131,38 @@ async function findPlace(query:string):Promise<Place>{
  return {center:{lat:Number(found.lat),lon:Number(found.lon)},bounds,label:found.display_name};
 }
 
-async function findAtms(bounds:Place['bounds']){
+async function findAtms(bounds:Place['bounds']):Promise<{points:ReturnType<typeof asPoints>;error:string}>{
  const [south,west,north,east]=bounds;
- const box=`${south},${west},${north},${east}`;
- const query=`[out:json][timeout:18][bbox:${box}];(nwr["amenity"="atm"];nwr["amenity"="bank"]["atm"="yes"];);out center tags 500;`;
- let lastError='Los servicios de ubicaciones no respondieron.';
- for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.nchc.org.tw/api/interpreter']){
-  try{
-   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','User-Agent':'FINANZA ATM locator/1.0'},body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(6000),cache:'no-store'});
-   if(!response.ok){lastError=`El catálogo de cajeros respondió con el código ${response.status}.`;continue}
-   const data=await response.json() as {elements?:OsmItem[];remark?:string};
-   if(data.remark){lastError='El catálogo de cajeros agotó el tiempo de espera.';continue}
-   if(!Array.isArray(data.elements)){lastError='El catálogo de cajeros envió una respuesta incompleta.';continue}
-   const points=asPoints(data.elements);
-   if(points.length)return {points,error:''};
-   lastError='No hay cajeros registrados en el mapa abierto para esta zona.';
-  }catch{lastError='El catálogo de cajeros está tardando en responder.'}
- }
- return {points:[],error:lastError};
+ const centerLat=(south+north)/2,centerLon=(west+east)/2;
+ // City boundary boxes can cover a large rural area. Search a useful radius around
+ // the requested center so Overpass does less work and is less likely to time out.
+ const radiusKm=Math.max(3,Math.min(10,Math.max(north-south,east-west)*55));
+ const key=[centerLat,centerLon,radiusKm].map(value=>value.toFixed(3)).join(':');
+ const cached=atmPointsCache.get(key);
+ if(cached&&cached.expires>Date.now())return cached.value;
+ const pending=atmPointsInFlight.get(key);
+ if(pending)return pending;
+ const lookup=(async()=>{
+  const query=`[out:json][timeout:15];(nwr(around:${Math.round(radiusKm*1000)},${centerLat},${centerLon})["amenity"="atm"];nwr(around:${Math.round(radiusKm*1000)},${centerLat},${centerLon})["amenity"="bank"]["atm"="yes"];);out center tags 400;`;
+  let lastError='Los servicios de ubicaciones no respondieron.';
+  for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.nchc.org.tw/api/interpreter']){
+   try{
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','User-Agent':'FINANZA ATM locator/1.0'},body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(8500),cache:'no-store'});
+    if(!response.ok){lastError=`El catálogo de cajeros respondió con el código ${response.status}.`;continue}
+    const data=await response.json() as {elements?:OsmItem[];remark?:string};
+    if(data.remark){lastError='El catálogo de cajeros agotó el tiempo de espera.';continue}
+    if(!Array.isArray(data.elements)){lastError='El catálogo de cajeros envió una respuesta incompleta.';continue}
+    const value={points:asPoints(data.elements),error:''};
+    // ATM locations change infrequently; keep both positive and empty answers briefly.
+    atmPointsCache.set(key,{expires:Date.now()+10*60_000,value});
+    if(atmPointsCache.size>200){const oldest=atmPointsCache.keys().next().value;if(oldest)atmPointsCache.delete(oldest)}
+    return value;
+   }catch{lastError='El catálogo de cajeros está tardando en responder.'}
+  }
+  return {points:[],error:lastError};
+ })();
+ atmPointsInFlight.set(key,lookup);
+ try{return await lookup}finally{atmPointsInFlight.delete(key)}
 }
 
 export async function GET(request:NextRequest){
