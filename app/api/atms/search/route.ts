@@ -108,6 +108,17 @@ export async function GET(request:NextRequest){
  if(mode==='suggest'){
   const query=request.nextUrl.searchParams.get('q')?.trim().slice(0,100)||'';
   if(query.length<2)return NextResponse.json({suggestions:[]},{headers:{'Cache-Control':'private, max-age=60'}});
+  const normalizedQuery=normalizeAtmText(query.split(',')[0]);
+  const localSuggestions=new Map<string,{query:string;label:string;lat?:number;lon?:number}>();
+  for(const entry of directory){
+   const city=entry.city.trim();if(!city||!normalizeAtmText(city).startsWith(normalizedQuery))continue;
+   const labelParts=entry.coordinateLabel?.split(',').map(part=>part.trim()).filter(Boolean)||[];
+   const inferredDepartment=entry.department||labelParts.slice(-2,-1)[0]||'';
+   const place=[city,inferredDepartment].filter(Boolean).join(', ');const key=normalizeAtmText(place);
+   if(!localSuggestions.has(key))localSuggestions.set(key,{query:place,label:place,lat:entry.lat,lon:entry.lon});
+   if(localSuggestions.size>=6)break;
+  }
+  if(localSuggestions.size)return NextResponse.json({suggestions:[...localSuggestions.values()]},{headers:{'Cache-Control':'private, max-age=300, stale-while-revalidate=1800'}});
   try{
    const params=new URLSearchParams({q:`${query}, Colombia`,limit:'8',lang:'es'});
    const response=await fetch(`https://photon.komoot.io/api/?${params}`,{headers:{'Accept-Language':'es','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(7000),next:{revalidate:300}});
