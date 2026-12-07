@@ -34,7 +34,9 @@ export function AtmInteractiveMap({position,points,onSelect,onMapError}:{positio
     dragRotate:false,
     pitchWithRotate:false,
     touchPitch:false,
-    cooperativeGestures:true,
+    dragPan:true,
+    touchZoomRotate:true,
+    cooperativeGestures:false,
    });
    instance.addControl(new module.NavigationControl({showCompass:false,visualizePitch:false}),'top-right');
    instance.addControl(new module.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),'top-right');
