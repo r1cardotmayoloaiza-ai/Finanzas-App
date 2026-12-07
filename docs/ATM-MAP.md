@@ -3,18 +3,9 @@
 ## Fuentes y funcionamiento
 
 - El mapa vectorial usa el estilo Fiord de OpenFreeMap y MapLibre GL JS. MapLibre requiere el worker JavaScript correspondiente a la versión instalada; Next.js debe resolverlo como un asset del mismo origen con `setWorkerUrl`.
-- La búsqueda de municipios usa Nominatim para obtener el centro y el área del lugar, y consulta cajeros etiquetados en OpenStreetMap mediante Overpass. La búsqueda solo se ejecuta al enviar el formulario, nunca como autocompletado.
+- La búsqueda de municipios usa Nominatim para obtener el centro y el área del lugar. El mapa combina primero los pines del directorio con coordenadas y luego los cajeros que OpenStreetMap publica mediante Overpass; un filtro de banco no bloquea la consulta del mapa abierto. La búsqueda solo se ejecuta al enviar el formulario, nunca como autocompletado.
 - Se cachean los resultados de ciudad durante 30 días y los puntos de cajero durante 6 horas en el navegador. La persona puede buscar una ciudad sin conceder ubicación; el GPS solo se solicita tras pulsar «Usar mi ubicación».
 - La ficha abre Google Maps con las coordenadas del punto cuando se pulsa «Cómo llegar».
-- Si el directorio local no tiene coincidencias para la ciudad y entidad consultadas, el servidor puede ejecutar un Actor de Apify y normalizar sus resultados para el mismo mapa y listado. La clave nunca se envía al navegador; la consulta solo se habilita para una sesión autenticada. El limitador (5 solicitudes por minuto por usuario) y la caché de 10 minutos son de memoria por instancia, como protección básica; para escalar en Vercel se deben trasladar a almacenamiento compartido.
-
-## Conector opcional de Apify
-
-Configurar una sola variable en el servidor (`.env.local` o Vercel): `APIFY_ATM_CONFIG`. Su valor es un objeto JSON con `token`, `actorId` y, opcionalmente, `inputTemplate`. La plantilla debe coincidir con el esquema del Actor y puede usar `{{query}}`, `{{city}}`, `{{bank}}` y `{{country}}`. El formato listo para copiar está en `.env.example`. Por compatibilidad se siguen aceptando las variables anteriores separadas, pero no hacen falta para una instalación nueva.
-
-El Actor debe consultar fuentes oficiales o autorizadas y devolver un arreglo de registros con, idealmente, nombre, banco/red, dirección, ciudad, departamento, latitud, longitud y URL de fuente. Se aceptan alias comunes como `title`, `operator`, `formattedAddress`, `latitude`, `longitude` o coordenadas GeoJSON `[longitud, latitud]`. Los puntos fuera de Colombia se descartan. Direcciones sin coordenadas aparecen como resultados y solo se dibujan al geocodificarse con precisión suficiente.
-
-La integración no elige ni crea un Actor por sí sola: el esquema de entrada y la cobertura dependen del Actor configurado. No usar un Actor que copie Google Maps para almacenar/republicar sus nombres, direcciones o coordenadas en este mapa; Google restringe esa extracción fuera de sus servicios. El plan gratuito de Apify tiene cuota limitada y los Actors pueden cobrar por separado. Si faltan variables, el mapa conserva la búsqueda local y muestra que el respaldo aún no está configurado.
 
 ## Límites conocidos
 
