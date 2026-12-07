@@ -1,0 +1,3 @@
+import {createSupabaseServer} from '../../../../lib/supabase/server';
+export const dynamic='force-dynamic';
+export async function GET(){try{const client=await createSupabaseServer();const auth=await client.auth.getClaims();if(auth.error||!auth.data?.claims?.sub)return Response.json({error:'No autorizado'},{status:401});const result=await client.schema('finanza_core').rpc('my_subscription');if(result.error||!result.data)throw result.error;return Response.json({status:result.data.status,days_remaining:result.data.days_remaining,report_status:result.data.report_status,report_id:result.data.report_id,expires_at:result.data.expires_at},{headers:{'Cache-Control':'no-store'}})}catch{return Response.json({error:'No disponible'},{status:503})}}

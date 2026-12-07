@@ -1,0 +1,28 @@
+.demo-home .demo-heading{margin:24px 0 20px;align-items:center}
+.demo-home .demo-heading h2{font-family:inherit;font-size:clamp(25px,2.6vw,34px);letter-spacing:-.045em}
+.demo-home .demo-heading>div>span{color:#3766c1}
+.demo-home .demo-add{min-height:48px;border-radius:12px;box-shadow:0 8px 20px #285de028;transition:transform .18s,background .18s}
+.demo-home .demo-add:hover{transform:translateY(-2px);background:#184ac4}
+.demo-home .demo-overview{gap:16px}
+.demo-home .demo-month h3,.demo-home .demo-panel h3{font-family:inherit;letter-spacing:-.035em}
+.f7-activity{overflow:hidden;margin-top:16px;padding:24px 27px}
+.f7-activity .demo-panel-head{align-items:center;margin-bottom:12px}
+.f7-activity .demo-text-link{display:inline-flex;align-items:center;gap:4px;min-height:40px;white-space:nowrap}
+.f7-activity-list{display:grid}
+.f7-activity-row{display:grid;grid-template-columns:42px minmax(0,1fr) 68px auto 64px;align-items:center;gap:14px;padding:13px 0;border-top:1px solid #edf1f6}
+.f7-activity-icon{height:40px;width:40px;display:grid;place-items:center;border-radius:13px;background:#e9f7ef;color:#19915b}
+.f7-activity-icon.expense{background:#fff1ec;color:#d76b50}
+.f7-activity-name{display:grid;gap:4px;min-width:0}
+.f7-activity-name strong,.f7-activity-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f7-activity-name strong{font-size:14px;color:#172c50}.f7-activity-name span,.f7-activity-row time{font-size:12px;color:#7789a3}
+.f7-activity-row>strong{font-size:14px;white-space:nowrap;text-align:right}.f7-income{color:#15875a}.f7-expense{color:#263b5d}
+.f7-row-actions{display:flex;align-items:center}.f7-edit{border:0;border-radius:8px;background:transparent;color:#7890b5;width:32px;height:32px;cursor:pointer}.f7-edit:hover{background:#edf3ff;color:#285de0}
+.f7-activity-empty{border-top:1px solid #edf1f6;padding:24px 0 4px;color:#7789a3}.f7-activity-empty button{border:0;background:none;color:#285de0;font-weight:700;cursor:pointer;padding:0}
+.f7-profile-details{margin:20px 0;border:1px solid #e0e8f3;border-radius:16px;background:white;overflow:hidden}
+.f7-profile-details>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:19px 22px;color:#18315b;font-weight:800;cursor:pointer;list-style:none}
+.f7-profile-details>summary::-webkit-details-marker{display:none}.f7-profile-details>summary span{font-size:12px;font-weight:500;color:#7588a6}.f7-profile-details>summary:after{content:'+';font-size:21px;color:#285de0}.f7-profile-details[open]>summary:after{content:'−'}
+.f7-profile-details .profile-experience{border:0;border-top:1px solid #e8edf5;border-radius:0}.f7-profile-details .fin-profile-priorities{margin:0 22px 20px}
+.f2-hide-values .f7-income,.f2-hide-values .f7-expense{filter:blur(7px);user-select:none}
+.f2-dark .f7-profile-details{background:#142540;border-color:#263c5d}.f2-dark .f7-profile-details>summary,.f2-dark .f7-activity-name strong{color:#e3ecfa}.f2-dark .f7-activity-row{border-color:#263c5d}.f2-dark .f7-expense{color:#e3ecfa}
+@media(max-width:700px){.demo-home .demo-heading{align-items:flex-start;gap:15px}.f7-activity{padding:20px 18px}.f7-activity-row{grid-template-columns:38px minmax(0,1fr) auto;gap:9px}.f7-activity-row time{grid-column:2;grid-row:2}.f7-activity-row>strong{grid-column:3;grid-row:1}.f7-activity-row .f7-row-actions{grid-column:3;grid-row:2;justify-self:end}.f7-activity-name span{max-width:100%}.f7-profile-details>summary span{display:none}}
+@media(prefers-reduced-motion:reduce){.demo-home .demo-add{transition:none}.demo-home .demo-add:hover{transform:none}}

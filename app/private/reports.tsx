@@ -1,0 +1,16 @@
+"use client";
+import {createBrowserClient} from '@supabase/ssr';
+import {useEffect,useMemo,useRef,useState} from 'react';
+
+type Row={kind:string};
+const labels:Record<string,string>={income:'Ingresos',expense:'Gastos',transfer:'Transferencias',opening:'Saldos iniciales',adjustment_in:'Ajustes positivos',adjustment_out:'Ajustes negativos',loan_received:'Préstamos recibidos',loan_given:'Dinero prestado',loan_repayment:'Recuperaciones de préstamos',debt_payment:'Abonos a deuda',reversal:'Reversiones',card_purchase:'Compras con tarjeta',card_payment:'Pagos de tarjeta'};
+const monthNow=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit'}).format(new Date());
+function endOfMonth(month:string){const [y,m]=month.split('-').map(Number);return `${m===12?y+1:y}-${String(m===12?1:m+1).padStart(2,'0')}-01`}
+
+export function PrivateReports({url,publicKey,onNavigate}:{url:string;publicKey:string;onNavigate:(name:string)=>void}){
+ const db=useMemo(()=>createBrowserClient(url,publicKey).schema('finanza_core'),[url,publicKey]),request=useRef(0);
+ const [month,setMonth]=useState(monthNow),[rows,setRows]=useState<Row[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ useEffect(()=>{const v=++request.current;async function load(){setLoading(true);setError('');setRows([]);if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){setLoading(false);return}const spaces=await db.from('workspaces').select('id').order('created_at').limit(1);if(v!==request.current)return;if(spaces.error){setError('No se pudo cargar tu espacio.');setLoading(false);return}if(!spaces.data?.length){setLoading(false);return}const all:Row[]=[];for(let offset=0;;offset+=500){const r=await db.from('operations').select('id,kind').eq('workspace_id',spaces.data[0].id).gte('occurred_on',`${month}-01`).lt('occurred_on',endOfMonth(month)).order('id').range(offset,offset+499);if(v!==request.current)return;if(r.error){setError('No se pudo cargar el informe completo.');setLoading(false);return}all.push(...r.data);if(r.data.length<500)break}setRows(all);setLoading(false)}void load();return()=>{++request.current}},[db,month]);
+ const counts=useMemo(()=>{const counts=new Map<string,number>();for(const row of rows)counts.set(row.kind,(counts.get(row.kind)||0)+1);return [...counts].sort((a,b)=>b[1]-a[1])},[rows]);
+ return <section className="fin-panel fin-budget"><span className="fin-eyebrow">TU ACTIVIDAD</span><h2>Informe de movimientos</h2><p>Consulta el número de operaciones registradas por tipo. Las reversiones se muestran por separado; este informe no calcula utilidades ni saldos.</p><label>Mes<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>{loading?<p className="fin-inline-loading" role="status">Cargando informe…</p>:error?<p role="alert">{error}</p>:!month?<p>Selecciona un mes.</p>:counts.length===0?<p>No hay movimientos registrados en este mes.</p>:<><p>Total de operaciones: <strong>{rows.length}</strong></p><ul className="fin-list">{counts.map(([kind,count])=><li key={kind}><span>{labels[kind]||kind}</span><strong>{count}</strong></li>)}</ul></>}<button type="button" className="fin-primary" onClick={()=>onNavigate('Movimientos')}>Ver movimientos</button></section>;
+}

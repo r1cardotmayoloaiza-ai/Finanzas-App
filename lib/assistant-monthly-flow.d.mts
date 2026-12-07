@@ -1,0 +1,1 @@
+export function assistantMonthlyFlow(operations:Record<string,unknown>[],entries:Record<string,unknown>[],goalExpenses:Record<string,unknown>[]|null,month:string):{income:number;expenses:number|null};

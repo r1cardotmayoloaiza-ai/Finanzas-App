@@ -1,0 +1,3 @@
+# Copias y recuperación
+
+No existe una copia automática ni una restauración verificadas para FINANZA. Antes de manejar datos reales, los responsables deben elegir el plan de Supabase y confirmar sus capacidades y retención, configurar copias de PostgreSQL y de archivos privados, y ensayar una restauración completa en un proyecto aislado. Documentar fechas, responsables, cifrado, acceso, RPO/RTO y prueba periódica. Las migraciones deben versionarse, revisarse y probarse antes de aplicarlas; nunca ejecutar una migración destructiva en producción sin autorización. Los datos locales existentes no se migran ni eliminan automáticamente.

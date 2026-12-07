@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {hasProcessingConsent} from '../lib/ai-consent.mjs';
+test('el análisis requiere autorización expresa booleana',()=>{for(const body of [null,undefined,[],{},'true',{consentToProcessing:false},{consentToProcessing:'true'},{consentToProcessing:1}])assert.equal(hasProcessingConsent(body),false);assert.equal(hasProcessingConsent({consentToProcessing:true}),true)});

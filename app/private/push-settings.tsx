@@ -1,0 +1,26 @@
+"use client";
+import {useEffect,useState} from 'react';
+import {Bell,CheckCircle2} from 'lucide-react';
+
+function publicKeyBytes(value:string){const decoded=atob((value+'='.repeat((4-value.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(decoded,c=>c.charCodeAt(0));}
+export function PushSettings(){
+ const [available,setAvailable]=useState(false),[active,setActive]=useState(false),[daily,setDaily]=useState(false),[permission,setPermission]=useState<NotificationPermission>('default'),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[revision,setRevision]=useState(0);
+ useEffect(()=>{const sync=()=>setRevision(n=>n+1);const visible=()=>{if(document.visibilityState==='visible')sync()};window.addEventListener('finanza:push-settings-changed',sync);document.addEventListener('visibilitychange',visible);return()=>{window.removeEventListener('finanza:push-settings-changed',sync);document.removeEventListener('visibilitychange',visible)}},[]);
+ useEffect(()=>{let alive=true;async function check(){if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))return;try{setPermission(Notification.permission);const [response,registration]=await Promise.all([fetch('/api/push/config',{cache:'no-store'}),navigator.serviceWorker.ready]);if(!response.ok)throw new Error();const config=await response.json();if(!alive)return;setAvailable(Boolean(config.publicKey));const subscription=await registration.pushManager.getSubscription();if(subscription&&config.publicKey){const status=await fetch('/api/push/subscription',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({endpoint:subscription.endpoint})});if(!status.ok)throw new Error();const body=await status.json();if(alive){setActive(body.active===true);setDaily(body.daily===true)}}else if(alive){setActive(false);setDaily(false)}}catch{if(alive)setAvailable(false)}}void check();return()=>{alive=false}},[revision]);
+ const enabled=active&&daily&&permission==='granted';
+ async function change(){
+  if(busy)return;setBusy(true);setMessage('');
+  try{
+   if(!enabled&&Notification.permission==='denied')throw new Error('Permite las notificaciones de FINANZA en los ajustes de tu teléfono o navegador.');
+   if(!enabled&&Notification.permission!=='granted'){const result=await Notification.requestPermission();setPermission(result);if(result!=='granted')throw new Error('El dispositivo no autorizó las notificaciones.');}
+   const registration=await navigator.serviceWorker.ready;let subscription=await registration.pushManager.getSubscription();
+   if(enabled&&subscription){const result=await fetch('/api/push/subscription',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({endpoint:subscription.endpoint})});if(!result.ok)throw new Error('No fue posible desactivar los avisos.');await subscription.unsubscribe();setActive(false);setDaily(false);setMessage('Recordatorios desactivados en este dispositivo.');window.dispatchEvent(new CustomEvent('finanza:push-settings-changed',{detail:'disabled'}));return;}
+   const response=await fetch('/api/push/config',{cache:'no-store'});const config=await response.json();if(!response.ok||!config.publicKey)throw new Error('Los avisos aún no están disponibles.');
+   let created=false;if(!subscription){subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKeyBytes(config.publicKey)});created=true;}
+   const saved=await fetch('/api/push/subscription',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(subscription.toJSON())});if(!saved.ok){if(created)await subscription.unsubscribe();const data=await saved.json().catch(()=>({}));throw new Error(data.error||'No fue posible activar los avisos.');}
+   setActive(true);const dailyResult=await fetch('/api/push/subscription',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({endpoint:subscription.endpoint,daily:true})});if(!dailyResult.ok){setDaily(false);throw new Error('No pudimos activar los recordatorios diarios. Inténtalo de nuevo.');}
+   setDaily(true);setPermission(Notification.permission);setMessage('Recordatorios activados en este dispositivo.');window.dispatchEvent(new Event('finanza:push-settings-changed'));
+  }catch(error){setMessage(error instanceof Error?error.message:'No fue posible configurar los avisos.');}finally{setBusy(false)}
+ }
+ return <section className="fin-panel fin-push-settings" id="avisos-dispositivo"><span className="fin-eyebrow">RECORDATORIOS</span><h2>Avisos en este dispositivo</h2><p>Recibe recordatorios de tus pagos y de tus movimientos, incluso cuando no estés usando FINANZA.</p>{available?<><div className={`fin-push-state ${enabled?'is-enabled':''}`}><CheckCircle2 size={17}/><span>{enabled?'Recordatorios activados':'Recordatorios desactivados'}</span></div><button type="button" className="fin-lock-btn-secondary" disabled={busy} onClick={()=>void change()}><Bell size={18}/>{busy?'Configurando…':enabled?'Desactivar recordatorios':'Activar recordatorios'}</button></>:<p>Los avisos no están disponibles en este dispositivo o entorno. En iPhone, agrega FINANZA a la pantalla de inicio.</p>}{message&&<p role="status">{message}</p>}</section>;
+}

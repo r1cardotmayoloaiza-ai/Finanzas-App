@@ -7,6 +7,8 @@ out/
 
 # Local environment and logs
 .env
+.env.local
+.env*.local
 .env.*
 !.env.example
 *.log
