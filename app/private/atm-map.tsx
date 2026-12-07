@@ -10,7 +10,7 @@ import {verifiedAtms} from '../../lib/verified-atms';
 type Point={id:string;lat:number;lon:number;tags:Record<string,string>};
 type Center={lat:number;lon:number};
 type Place={center:Center;bounds:[number,number,number,number];label:string};
-type DirectoryAtm={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string;bank?:string;lat?:number;lon?:number};
+type DirectoryAtm={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string;bank?:string;lat?:number;lon?:number;coordinateSource?:string;coordinatePrecision?:string;coordinateLabel?:string};
 const banks=['Todos','Bancolombia','Nequi','dale!','Red Aval / ATH','Servibanca',...new Set([...SERVIBANCA_PARTICIPANTS,...RED_AVAL_BANKS,'BBVA','Banco W','Banco Mundo Mujer','Banco Santander','Citi','Nu','JFK Cooperativa Financiera'])];
 const official=[['Bancolombia','https://www.bancolombia.com/puntos-de-atencion/buscar-en-mapa'],['DAVIbank / Davivienda','https://www.davibank.com/cajeros/lista-de-cajeros-automaticos'],['Banco de Bogotá','https://portalst.bancodebogota.com.co/s/minisitios/canales/index.html'],['BBVA','https://www.bbva.com.co/personas/servicios-digitales/cajeros.html'],['Banco de Occidente','https://www.bancodeoccidente.com.co/wps/wcm/connect/banco-de-occidente/85eb7bad-3810-4ec8-9477-8ff420e4e3fb/cajeros-banco-de-occidente.pdf?CVID=mAgxc7Z&MOD=AJPERES'],['Bancamía / red BBVA','https://www.bancamia.com.co/wp-content/uploads/2026/03/PLANTILLA-CAJEROS-BBVA.pdf'],['Western Union','https://www.westernunion.com/co/es/faq-agent-locations.html']];
 
@@ -105,7 +105,7 @@ export function AtmMap(){
     if(!response.ok||!data.point)throw new Error(data.error||'No se pudo ubicar con precisión esta dirección.');
     point=data.point;
    }
-   const recordPoint:Point={id:`directory/${entry.id}`,lat:point.lat,lon:point.lon,tags:{name:entry.name,operator:entry.bank||entry.source,'addr:street':entry.address,'addr:city':entry.city,'addr:state':entry.department,source:entry.source,'location:precision':entry.lat!==undefined?'proporcionada por la fuente':'aproximada','directions:query':[entry.name,entry.address,entry.city,entry.department,'Colombia'].filter(Boolean).join(', ')}};
+   const recordPoint:Point={id:`directory/${entry.id}`,lat:point.lat,lon:point.lon,tags:{name:entry.name,operator:entry.bank||entry.source,network:directoryNetworkText(entry),'addr:street':entry.address,'addr:city':entry.city,'addr:state':entry.department,source:entry.coordinateSource||entry.source,'location:precision':entry.coordinatePrecision==='approximate'||entry.lat===undefined?'aproximada':'proporcionada por la fuente','coordinate:label':entry.coordinateLabel||'','directions:query':[entry.name,entry.address,entry.city,entry.department,'Colombia'].filter(Boolean).join(', ')}};
    setPoints(previous=>[...previous.filter(item=>item.id!==recordPoint.id),recordPoint]);setPosition({lat:point.lat,lon:point.lon});setOrigin(`${entry.city}${entry.department?`, ${entry.department}`:''}`);setSelected(recordPoint);
   }catch(problem){setError(problem instanceof Error?problem.message:'No pudimos ubicar esa dirección. El enlace para abrirla en Google Maps sigue disponible.');}
   finally{setGeocodingId('')}
