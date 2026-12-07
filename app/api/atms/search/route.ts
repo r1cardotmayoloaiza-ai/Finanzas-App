@@ -11,6 +11,7 @@ type OsmItem={type:string;id:number;lat?:number;lon?:number;center?:Center;tags?
 type PhotonFeature={geometry?:{coordinates?:[number,number]};bbox?:[number,number,number,number];properties?:{countrycode?:string;name?:string;street?:string;housenumber?:string;city?:string;district?:string;county?:string;state?:string;country?:string;type?:string;osm_value?:string}};
 type DirectoryEntry={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string;bank?:string;lat?:number;lon?:number;coordinateSource?:string;coordinatePrecision?:string;coordinateLabel?:string};
 const directory=atmDirectory as DirectoryEntry[];
+const directoryCoordinateCount=directory.filter(item=>typeof item.lat==='number'&&typeof item.lon==='number').length;
 const atmPointsCache=new Map<string,{expires:number;value:{points:ReturnType<typeof asPoints>;error:string}}>();
 const atmPointsInFlight=new Map<string,Promise<{points:ReturnType<typeof asPoints>;error:string}>>();
 
@@ -185,7 +186,7 @@ export async function GET(request:NextRequest){
     return NextResponse.json(result,{headers:{'Cache-Control':'private, no-store'}});
    }
    const localPoints=directoryPoints(raw as Place['bounds']);
-   return NextResponse.json({points:localPoints,error:localPoints.length?'':'No hay coordenadas propias guardadas en este sector.'},{headers:{'Cache-Control':'private, no-store'}});
+   return NextResponse.json({points:localPoints,total:localPoints.length,directoryRecords:directory.length,directoryCoordinateCount,error:localPoints.length?'':'No hay coordenadas propias guardadas en este sector.'},{headers:{'Cache-Control':'private, no-store'}});
   }catch{
    return NextResponse.json({points:[],error:'El servicio de ubicaciones no respondió. El mapa sigue disponible; puedes volver a intentar.'},{status:200});
   }
