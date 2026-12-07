@@ -1,7 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import atmDirectory from '../../../../data/atm-directory.json';
 import {normalizeAtmText,SERVIBANCA_PARTICIPANTS} from '../../../../lib/atm-networks.mjs';
-import {createSupabaseServer} from '../../../../lib/supabase/server';
 
 export const dynamic='force-dynamic';
 export const maxDuration=30;
@@ -13,10 +12,6 @@ type DirectoryEntry={id:string;name:string;city:string;department:string;address
 const directory=atmDirectory as DirectoryEntry[];
 const atmPointsCache=new Map<string,{expires:number;value:{points:ReturnType<typeof asPoints>;error:string}}>();
 const atmPointsInFlight=new Map<string,Promise<{points:ReturnType<typeof asPoints>;error:string}>>();
-type ApifyAtm={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string;bank:string;lat?:number;lon?:number};
-type ApifyResponse={entries:ApifyAtm[];points:ReturnType<typeof asPoints>;source:string;configured:boolean;error?:string};
-const apifySearchCache=new Map<string,{expires:number;value:ApifyResponse}>();
-const apifyRateLimit=new Map<string,{start:number;count:number}>();
 
 function directoryCityMatches(recordCity:string,query:string){
  const city=normalizeAtmText(recordCity.replace(/\uFFFD/g,''));
@@ -37,97 +32,6 @@ function directoryPoints(bounds:Place['bounds']){
   else if(item.source==='Davivienda')network='Davivienda DAVIbank';
   return {id:`directory/${item.id}`,lat:item.lat!,lon:item.lon!,tags:{name:item.name,operator:item.bank||item.source,network,'addr:street':item.address,'addr:city':item.city,'addr:state':item.department,source:item.coordinateSource||item.source,'location:precision':item.coordinatePrecision==='approximate'?'aproximada':'proporcionada por la fuente','coordinate:label':item.coordinateLabel||'', 'directions:query':[item.name,item.address,item.city,item.department,'Colombia'].filter(Boolean).join(', ')}};
  });
-}
-
-function getValue(item:Record<string,unknown>,paths:string[]):unknown{
- for(const path of paths){
-  const value=path.split('.').reduce<unknown>((current,key)=>current&&typeof current==='object'?(current as Record<string,unknown>)[key]:undefined,item);
-  if(value!==undefined&&value!==null&&value!=='')return value;
- }
- return undefined;
-}
-
-function asText(value:unknown):string{
- if(typeof value==='string'||typeof value==='number')return String(value).trim();
- if(value&&typeof value==='object'){
-  const item=value as Record<string,unknown>;
-  return ['formatted','label','full','street','address','name'].map(key=>item[key]).find(entry=>typeof entry==='string'&&entry.trim()) as string||'';
- }
- return '';
-}
-
-function applyTemplate(value:unknown,variables:Record<string,string>):unknown{
- if(typeof value==='string')return value.replace(/\{\{(query|city|bank|country)\}\}/g,(_match,key:string)=>variables[key]||'');
- if(Array.isArray(value))return value.map(item=>applyTemplate(item,variables));
- if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,applyTemplate(item,variables)]));
- return value;
-}
-
-function normalizeApifyItems(raw:unknown[],city:string,bank:string,actorId:string):ApifyResponse{
- const entries:ApifyAtm[]=[];
- for(const [index,value] of raw.slice(0,100).entries()){
-  if(!value||typeof value!=='object')continue;
-  const item=value as Record<string,unknown>;
-  const name=asText(getValue(item,['name','title','atmName','atm_name','locationName','location_name','placeName','place_name']))||'Cajero automático';
-  const itemBank=asText(getValue(item,['bank','bankName','bank_name','operator','brand','network']))||bank||'Entidad no informada';
-  const address=asText(getValue(item,['address','formattedAddress','formatted_address','fullAddress','full_address','streetAddress','street_address','location.address','location.formattedAddress']));
-  const itemCity=asText(getValue(item,['city','municipality','locality','address.city','location.city']))||city;
-  const department=asText(getValue(item,['department','state','region','address.state','location.department']));
-  const code=asText(getValue(item,['code','atmId','atm_id','locationId','location_id','id']));
-  const latValue=getValue(item,['lat','latitude','location.lat','location.latitude','coordinates.lat','geo.lat','geometry.location.lat']);
-  const lonValue=getValue(item,['lon','lng','longitude','location.lon','location.lng','location.longitude','coordinates.lon','geo.lon','geometry.location.lng']);
-  const geoCoordinates=getValue(item,['geometry.coordinates','coordinates']);
-  const coords=Array.isArray(geoCoordinates)?geoCoordinates:[];
-  const lat=Number(latValue??coords[1]);
-  const lon=Number(lonValue??coords[0]);
-  const hasCoordinates=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-5.5&&lat<=13.5&&lon>=-82&&lon<=-66.5;
-  if(!address&&!hasCoordinates&&name==='Cajero automático')continue;
-  const sourceUrl=asText(getValue(item,['sourceUrl','source_url','officialUrl','official_url','website']));
-  entries.push({id:`apify/${code||index}/${normalizeAtmText(`${itemBank}-${address||name}`).replace(/\s+/g,'-').slice(0,70)}`,name,city:itemCity,department,address,code,source:`Apify · ${actorId}`,sourceAsOf:new Date().toISOString(),sourceUrl,bank:itemBank,...(hasCoordinates?{lat,lon}:{})});
- }
- const points=entries.filter(entry=>typeof entry.lat==='number'&&typeof entry.lon==='number').map(entry=>({id:entry.id,lat:entry.lat as number,lon:entry.lon as number,tags:{name:entry.name,operator:entry.bank,'addr:street':entry.address,'addr:city':entry.city,'addr:state':entry.department,source:entry.source,'source:url':entry.sourceUrl,'location:precision':'provided by source','directions:query':[entry.name,entry.address,entry.city,entry.department,'Colombia'].filter(Boolean).join(', ')}}));
- return {entries,points,source:`Actor de Apify: ${actorId}`,configured:true};
-}
-
-async function searchApifyAtms(city:string,bank:string):Promise<ApifyResponse>{
- let bundledConfig:{token?:unknown;actorId?:unknown;inputTemplate?:unknown}|undefined;
- const rawConfig=process.env.APIFY_ATM_CONFIG?.trim();
- if(rawConfig){
-  try{const parsed=JSON.parse(rawConfig) as unknown;if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error();bundledConfig=parsed as {token?:unknown;actorId?:unknown;inputTemplate?:unknown}}
-  catch{return {entries:[],points:[],source:'Apify',configured:true,error:'APIFY_ATM_CONFIG debe ser un objeto JSON válido.'}}
- }
- const token=String(bundledConfig?.token||process.env.APIFY_API_TOKEN||'').trim();
- const actorId=String(bundledConfig?.actorId||process.env.APIFY_ATM_ACTOR_ID||'').trim();
- if(!token||!actorId)return {entries:[],points:[],source:'Apify',configured:false};
- if(!/^[A-Za-z0-9~_.-]{3,120}$/.test(actorId))return {entries:[],points:[],source:'Apify',configured:true,error:'El ID del Actor de Apify no tiene un formato válido.'};
- const cleanCity=city.trim().slice(0,100);
- const cleanBank=bank.trim().slice(0,80);
- const key=normalizeAtmText(`${actorId}|${cleanCity}|${cleanBank}`);
- const cached=apifySearchCache.get(key);
- if(cached&&cached.expires>Date.now())return cached.value;
- let input:unknown=bundledConfig?.inputTemplate??{query:'Cajeros {{bank}} en {{city}}, {{country}}',city:'{{city}}',bank:'{{bank}}',country:'Colombia',maxResults:30};
- const rawTemplate=process.env.APIFY_ATM_INPUT_TEMPLATE?.trim();
- if(typeof input==='string'){
-  try{input=JSON.parse(input)}catch{return {entries:[],points:[],source:`Actor de Apify: ${actorId}`,configured:true,error:'La plantilla JSON dentro de APIFY_ATM_CONFIG no es válida.'}}
- }else if(!bundledConfig?.inputTemplate&&rawTemplate){
-  try{input=JSON.parse(rawTemplate)}catch{return {entries:[],points:[],source:`Actor de Apify: ${actorId}`,configured:true,error:'APIFY_ATM_INPUT_TEMPLATE debe contener JSON válido.'}}
- }
- input=applyTemplate(input,{query:`Cajeros ${cleanBank||'automáticos'} en ${cleanCity}, Colombia`,city:cleanCity,bank:cleanBank,country:'Colombia'});
- try{
-  const response=await fetch(`https://api.apify.com/v2/acts/${encodeURIComponent(actorId)}/run-sync-get-dataset-items?format=json&timeout=18&memory=512`,{method:'POST',headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(22000),cache:'no-store'});
-  if(!response.ok){
-   const status=response.status;
-   return {entries:[],points:[],source:`Actor de Apify: ${actorId}`,configured:true,error:status===402?'Apify agotó el crédito disponible o el Actor requiere pago.':status===401||status===403?'Apify rechazó la credencial o el acceso al Actor.':`El Actor de Apify respondió con el código ${status}.`};
-  }
-  const result=await response.json() as unknown;
-  const items=Array.isArray(result)?result:(result&&typeof result==='object'?(['items','results','data','places','atms'].map(key=>(result as Record<string,unknown>)[key]).find(Array.isArray)||[]):[]);
-  const value=normalizeApifyItems(items as unknown[],cleanCity,cleanBank,actorId);
-  apifySearchCache.set(key,{expires:Date.now()+10*60*1000,value});
-  if(apifySearchCache.size>100){const oldest=apifySearchCache.keys().next().value;if(oldest)apifySearchCache.delete(oldest)}
-  return value;
- }catch(error){
-  return {entries:[],points:[],source:`Actor de Apify: ${actorId}`,configured:true,error:error instanceof Error&&error.name==='TimeoutError'?'La búsqueda de respaldo tardó demasiado. Inténtalo de nuevo en un momento.':'No pudimos consultar el Actor de Apify en este momento.'};
- }
 }
 
 async function findPlace(query:string):Promise<Place>{
@@ -180,23 +84,6 @@ async function findAtms(bounds:Place['bounds']):Promise<{points:ReturnType<typeo
 
 export async function GET(request:NextRequest){
  const mode=request.nextUrl.searchParams.get('mode');
- if(mode==='apify'){
-  const city=request.nextUrl.searchParams.get('city')?.trim().slice(0,100)||'';
-  const bank=request.nextUrl.searchParams.get('bank')?.trim().slice(0,80)||'';
-  if(!city)return NextResponse.json({error:'Escribe una ciudad para buscar en la fuente de respaldo.'},{status:400});
-  try{
-   const supabase=await createSupabaseServer();
-   const auth=await supabase.auth.getClaims();
-   if(auth.error||!auth.data?.claims?.sub)return NextResponse.json({error:'Inicia sesión para consultar la fuente de respaldo.'},{status:401});
-   const userId=String(auth.data.claims.sub);
-   const now=Date.now(),window=apifyRateLimit.get(userId);
-   if(window&&now-window.start<60_000&&window.count>=5)return NextResponse.json({error:'Alcanzaste el límite temporal de búsquedas externas. Espera un minuto; tus búsquedas locales siguen disponibles.'},{status:429});
-   apifyRateLimit.set(userId,window&&now-window.start<60_000?{start:window.start,count:window.count+1}:{start:now,count:1});
-   if(apifyRateLimit.size>500){const oldest=apifyRateLimit.keys().next().value;if(oldest)apifyRateLimit.delete(oldest)}
-  }catch{return NextResponse.json({error:'No pudimos validar la sesión para consultar la fuente de respaldo.'},{status:503})}
-  const result=await searchApifyAtms(city,bank);
-  return NextResponse.json(result,{headers:{'Cache-Control':'private, max-age=0, no-store'}});
- }
  if(mode==='geocode'){
   const address=request.nextUrl.searchParams.get('address')?.trim().slice(0,160)||'';
   const city=request.nextUrl.searchParams.get('city')?.trim().slice(0,80)||'';
@@ -231,10 +118,12 @@ export async function GET(request:NextRequest){
   const raw=request.nextUrl.searchParams.get('bounds')?.split(',').map(Number)||[];
   if(raw.length!==4||!raw.every(Number.isFinite))return NextResponse.json({error:'La zona de búsqueda no es válida.'},{status:400});
   try{
+   if(request.nextUrl.searchParams.get('source')==='osm'){
+    const result=await findAtms(raw as Place['bounds']);
+    return NextResponse.json(result,{headers:{'Cache-Control':'private, no-store'}});
+   }
    const localPoints=directoryPoints(raw as Place['bounds']);
-   if(localPoints.length)return NextResponse.json({points:localPoints,error:''},{headers:{'Cache-Control':'private, no-store'}});
-   const result=await findAtms(raw as Place['bounds']);
-   return NextResponse.json(result,{headers:{'Cache-Control':'private, no-store'}});
+   return NextResponse.json({points:localPoints,error:localPoints.length?'':'No hay coordenadas propias guardadas en este sector.'},{headers:{'Cache-Control':'private, no-store'}});
   }catch{
    return NextResponse.json({points:[],error:'El servicio de ubicaciones no respondió. El mapa sigue disponible; puedes volver a intentar.'},{status:200});
   }
