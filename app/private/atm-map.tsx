@@ -10,8 +10,10 @@ import {verifiedAtms} from '../../lib/verified-atms';
 type Point={id:string;lat:number;lon:number;tags:Record<string,string>};
 type Center={lat:number;lon:number};
 type Place={center:Center;bounds:[number,number,number,number];label:string};
+type CitySuggestion={query:string;label:string;lat?:number;lon?:number};
 type DirectoryAtm={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string;bank?:string;lat?:number;lon?:number;coordinateSource?:string;coordinatePrecision?:string;coordinateLabel?:string};
 const banks=['Todos','Bancolombia','Nequi','dale!','Red Aval / ATH','Servibanca',...new Set([...SERVIBANCA_PARTICIPANTS,...RED_AVAL_BANKS,'BBVA','Banco W','Banco Mundo Mujer','Banco Santander','Citi','Nu','JFK Cooperativa Financiera'])];
+const cityPresets=['Manizales','Bogotá','Medellín','Cali','Barranquilla','Cartagena','Pereira','Bucaramanga'];
 const DEFAULT_CENTER:Center={lat:4.5709,lon:-74.2973};
 const official=[['Bancolombia','https://www.bancolombia.com/puntos-de-atencion/buscar-en-mapa'],['DAVIbank / Davivienda','https://www.davibank.com/cajeros/lista-de-cajeros-automaticos'],['Banco de Bogotá','https://portalst.bancodebogota.com.co/s/minisitios/canales/index.html'],['BBVA','https://www.bbva.com.co/personas/servicios-digitales/cajeros.html'],['Banco de Occidente','https://www.bancodeoccidente.com.co/wps/wcm/connect/banco-de-occidente/85eb7bad-3810-4ec8-9477-8ff420e4e3fb/cajeros-banco-de-occidente.pdf?CVID=mAgxc7Z&MOD=AJPERES'],['Bancamía / red BBVA','https://www.bancamia.com.co/wp-content/uploads/2026/03/PLANTILLA-CAJEROS-BBVA.pdf'],['Western Union','https://www.westernunion.com/co/es/faq-agent-locations.html']];
 
@@ -28,7 +30,7 @@ function directPointAddress(point:Point){
 }
 
 export function AtmMap(){
- const [position,setPosition]=useState<Center|null>(DEFAULT_CENTER),[points,setPoints]=useState<Point[]>([]),[directory,setDirectory]=useState<DirectoryAtm[]>([]),[selected,setSelected]=useState<Point|null>(null),[addressDetails,setAddressDetails]=useState<{id:string;address:string;nearby:boolean;loading:boolean}|null>(null),[filter,setFilter]=useState(''),[city,setCity]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos'),[origin,setOrigin]=useState('Colombia'),[mapError,setMapError]=useState(''),[geocodingId,setGeocodingId]=useState('');
+ const [position,setPosition]=useState<Center|null>(DEFAULT_CENTER),[points,setPoints]=useState<Point[]>([]),[directory,setDirectory]=useState<DirectoryAtm[]>([]),[selected,setSelected]=useState<Point|null>(null),[addressDetails,setAddressDetails]=useState<{id:string;address:string;nearby:boolean;loading:boolean}|null>(null),[filter,setFilter]=useState(''),[city,setCity]=useState('Manizales'),[cityFocused,setCityFocused]=useState(false),[citySuggestions,setCitySuggestions]=useState<CitySuggestion[]>([]),[suggestionLoading,setSuggestionLoading]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos'),[origin,setOrigin]=useState('Colombia'),[mapError,setMapError]=useState(''),[geocodingId,setGeocodingId]=useState('');
  const [mapGestureMode,setMapGestureMode]=useState(false);
  const [pointLimit,setPointLimit]=useState(40);
  const lastAddressLookup=useRef(0);
@@ -37,6 +39,23 @@ export function AtmMap(){
  const geocodedDirectory=useRef(new Map<string,Center&{label?:string}>());
  const reverseAddressCache=useRef(new Map<string,string>());
  const [directoryLimit,setDirectoryLimit]=useState(40);
+ useEffect(()=>{
+  const query=city.trim();if(!cityFocused||query.length<2){setCitySuggestions([]);setSuggestionLoading(false);return}
+  let active=true;const controller=new AbortController();
+  const normalized=normalizeAtmText(query);
+  const local=cityPresets.filter(name=>normalizeAtmText(name).startsWith(normalized)).map(name=>({query:name,label:name}));
+  const timer=setTimeout(()=>{
+   setSuggestionLoading(true);
+   void fetch(`/api/atms/search?mode=suggest&q=${encodeURIComponent(query)}`,{signal:controller.signal}).then(async response=>{
+    const data=await response.json() as {suggestions?:CitySuggestion[]};
+    if(!active)return;
+    const unique=new Map<string,CitySuggestion>();
+    [...local,...(data.suggestions||[])].forEach(item=>{const key=normalizeAtmText(item.query);if(key&&!unique.has(key))unique.set(key,item)});
+    setCitySuggestions([...unique.values()].slice(0,6));
+   }).catch(()=>{if(active)setCitySuggestions(local.slice(0,6))}).finally(()=>{if(active)setSuggestionLoading(false)});
+  },240);
+  return()=>{active=false;clearTimeout(timer);controller.abort()};
+ },[city,cityFocused]);
  useEffect(()=>{
   let active=true;
   setLoading(true);
@@ -112,8 +131,9 @@ export function AtmMap(){
   },350);
   return()=>{active=false;clearTimeout(timer)};
  },[bank,directory,filter,origin,pinDirectoryEntries,position]);
- const loadCity=async(event:FormEvent<HTMLFormElement>)=>{
-  event.preventDefault();const query=city.trim();if(!query)return;
+ const searchCity=async(queryValue:string)=>{
+  const query=queryValue.trim();if(!query)return;
+  setCity(query);setCityFocused(false);setCitySuggestions([]);
   setLoading(true);setError('');setSelected(null);setMapError('');setPoints([]);setDirectory([]);setOrigin(query);setDirectoryLimit(40);setPointLimit(40);
   let directoryCount=0;
   try{
@@ -153,6 +173,7 @@ export function AtmMap(){
   }catch(problem){setPosition(null);setPoints([]);setOrigin(query);setError(directoryCount?`No pudimos centrar el mapa ahora. Encontramos ${directoryCount} direcciones del directorio abajo; puedes abrir cualquiera en Google Maps.`:problem instanceof Error?problem.message:'No pudimos buscar esa ciudad. Revisa el nombre e inténtalo de nuevo.');}
   finally{setLoading(false)}
  };
+ const loadCity=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();void searchCity(city)};
  const showAllColombia=async()=>{
   setLoading(true);setError('');setSelected(null);setMapError('');setDirectory([]);setDirectoryLimit(40);setPointLimit(40);setBank('Todos');setFilter('');setCity('');setOrigin('Colombia');
   const center={lat:4.5709,lon:-74.2973};const bounds=[-5.5,-82,13.5,-66.5];
@@ -252,10 +273,10 @@ export function AtmMap(){
   <div className="fin-panel">
    <span className="fin-eyebrow">CAJEROS</span><h2>¿Dónde necesitas retirar?</h2>
    <form className="fin-atm-city-search" onSubmit={loadCity}>
-    <label className="fin-atm-search">Ciudad o municipio<input className="fin-atm-filter" list="fin-atm-cities" value={city} onChange={event=>setCity(event.target.value)} placeholder="Escribe una ciudad" autoComplete="off" required/><datalist id="fin-atm-cities">{['Bogotá','Medellín','Cali','Barranquilla','Cartagena','Manizales','Pereira','Bucaramanga','Cúcuta','Santa Marta','Ibagué','Villavicencio'].map(name=><option key={name} value={name}/>)}</datalist></label>
+    <div className="fin-atm-city-field"><label className="fin-atm-search">Ciudad o municipio<input className="fin-atm-filter" value={city} onChange={event=>setCity(event.target.value)} onFocus={()=>setCityFocused(true)} onBlur={()=>setTimeout(()=>setCityFocused(false),140)} placeholder="Escribe una ciudad" autoComplete="off" required aria-autocomplete="list" aria-expanded={cityFocused&&citySuggestions.length>0} aria-controls="fin-atm-city-suggestions"/></label>{cityFocused&&city.trim().length>=2&&<div className="fin-atm-suggestions" id="fin-atm-city-suggestions" role="listbox">{suggestionLoading&&<span className="fin-atm-suggestions-status">Buscando municipios…</span>}{citySuggestions.map(item=><button type="button" role="option" key={item.query} onMouseDown={event=>event.preventDefault()} onClick={()=>void searchCity(item.query)}><MapPin size={16}/><span>{item.label}<small>Ver cajeros en el mapa</small></span></button>)}{!suggestionLoading&&!citySuggestions.length&&<span className="fin-atm-suggestions-status">Sin coincidencias; presiona Buscar para consultar esta ciudad.</span>}</div>}</div>
     <button className="fin-primary fin-atm-locate" type="submit" disabled={loading||!city.trim()}>{loading?<LoaderCircle size={18} className="fin-spin"/>:<Search size={18}/>}Buscar</button>
    </form>
-   <div className="fin-atm-city-shortcuts" aria-label="Ciudades principales">{['Bogotá','Medellín','Cali','Barranquilla'].map(name=><button type="button" key={name} onClick={()=>setCity(name)}>{name}</button>)}</div>
+   <div className="fin-atm-city-shortcuts" aria-label="Ciudades principales">{['Manizales','Bogotá','Medellín','Cali','Barranquilla'].map(name=><button type="button" key={name} aria-pressed={normalizeAtmText(city)===normalizeAtmText(name)} onClick={()=>void searchCity(name)}>{name}</button>)}</div>
    <div className="fin-atm-quick-actions"><button className="fin-secondary fin-atm-locate" type="button" onClick={locate} disabled={loading}><LocateFixed size={17}/>{loading?'Buscando…':'Mi ubicación'}</button><button className="fin-secondary fin-atm-locate fin-atm-country-button" type="button" onClick={()=>void showAllColombia()} disabled={loading}><MapPin size={17}/>Todo Colombia</button></div>
    <details className="fin-atm-filter-details"><summary>Banco o red (opcional)<span>{bank}</span></summary><label className="fin-atm-search">Buscar banco<input className="fin-atm-filter" value={filter} onChange={event=>setFilter(event.target.value)} placeholder="Ej. Bancolombia, Servibanca o Lulo"/></label><div className="fin-atm-bank-list" aria-label="Filtrar por entidad">{banks.map(item=><button type="button" key={item} aria-pressed={bank===item} onClick={()=>{setBank(item);setSelected(null);setError('')}}>{item!=='Todos'&&item!=='Red Aval / ATH'&&<AccountLogoIcon name={item} className="fin-atm-bank-icon" fallback={<Landmark size={17}/>}/>}<span>{item}</span></button>)}</div></details>
    {error&&<div className="fin-atm-error" role="alert"><p>{error}</p>{!position&&city.trim()&&<a target="_blank" rel="noopener noreferrer" href={externalSearchUrl}>Buscar esta zona en Google Maps <ExternalLink size={16}/></a>}</div>}
