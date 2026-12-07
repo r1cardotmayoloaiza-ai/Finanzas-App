@@ -22,17 +22,19 @@ export function AtmInteractiveMap({position,points,onSelect,onMapError,mapGestur
  useEffect(()=>{reportError.current=onMapError},[onMapError]);
 
  useEffect(()=>{
-  let mounted=true;let loaded=false;let timeout:ReturnType<typeof setTimeout>|undefined;
+  let mounted=true;let loaded=false;let timeout:ReturnType<typeof setTimeout>|undefined;let attributionObserver:MutationObserver|undefined;
   void import('maplibre-gl').then(module=>{
    if(!mounted||!element.current)return;
    api.current=module;
    setReady(false);
    module.setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs',import.meta.url).toString());
-   const instance=new module.Map({container:element.current,style:'https://tiles.openfreemap.org/styles/fiord',transformStyle:(_previousStyle,nextStyle)=>{for(const source of Object.values(nextStyle.sources??{})){if('attribution'in source&&typeof source.attribution==='string')source.attribution=source.attribution.replace(/(?:<a[^>]*>)?\s*OpenFreeMap\s*(?:<\/a>)?/gi,'').trim()}return nextStyle},center:[position.lon,position.lat],zoom:15,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false,dragPan:true,touchZoomRotate:true,cooperativeGestures:true});
+   const instance=new module.Map({container:element.current,style:'https://tiles.openfreemap.org/styles/fiord',transformStyle:(_previousStyle,nextStyle)=>{for(const source of Object.values(nextStyle.sources??{})){if('attribution'in source&&typeof source.attribution==='string')source.attribution=source.attribution.replace(/(?:<a[^>]*>)?\s*OpenFreeMap\s*(?:<\/a>)?/gi,'').trim()}return nextStyle},center:[position.lon,position.lat],zoom:15,attributionControl:false,dragRotate:false,pitchWithRotate:false,touchPitch:false,dragPan:true,touchZoomRotate:true,cooperativeGestures:true});
+   instance.addControl(new module.AttributionControl({compact:true}),'bottom-right');
    instance.addControl(new module.NavigationControl({showCompass:false,visualizePitch:false}),'top-right');
    instance.addControl(new module.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),'top-right');
    instance.on('load',()=>{
     loaded=true;if(timeout)clearTimeout(timeout);instance.resize();
+    const attribution=instance.getContainer().querySelector<HTMLDetailsElement>('.maplibregl-ctrl-attrib');if(attribution){attribution.open=false;attribution.classList.remove('maplibregl-compact-show');const inner=attribution.querySelector('.maplibregl-ctrl-attrib-inner');if(inner){const removeOptionalBrand=()=>{inner.querySelectorAll('a').forEach(link=>{if(/openfreemap/i.test(link.textContent||''))link.remove()});const walker=document.createTreeWalker(inner,NodeFilter.SHOW_TEXT);let node:Node|null;while((node=walker.nextNode()))node.textContent=node.textContent?.replace(/OpenFreeMap\s*/gi,'')||null};attributionObserver=new MutationObserver(removeOptionalBrand);attributionObserver.observe(inner,{childList:true,subtree:true,characterData:true});removeOptionalBrand()}}
     instance.addSource(SOURCE,{type:'geojson',data:featureCollection(pointsRef.current),cluster:true,clusterMaxZoom:13,clusterRadius:48});
     instance.addLayer({id:'fin-atm-clusters',type:'circle',source:SOURCE,filter:['has','point_count'],paint:{'circle-color':['step',['get','point_count'],'#16c6a6',20,'#1789dd',100,'#2464e8'],'circle-radius':['step',['get','point_count'],20,20,25,100,31],'circle-stroke-color':'#d9fff7','circle-stroke-width':2,'circle-opacity':0.96}});
     instance.addLayer({id:'fin-atm-cluster-count',type:'symbol',source:SOURCE,filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-size':13},paint:{'text-color':'#ffffff'}});
@@ -56,7 +58,7 @@ export function AtmInteractiveMap({position,points,onSelect,onMapError,mapGestur
    map.current=instance;
    timeout=setTimeout(()=>{if(!loaded)reportError.current('El mapa está tardando demasiado en cargar. Puedes abrir esta zona en Google Maps.')},18000);
   }).catch(()=>reportError.current('No se pudo iniciar el mapa en este dispositivo. Puedes abrir esta zona en Google Maps.'));
-  return()=>{mounted=false;if(timeout)clearTimeout(timeout);setReady(false);map.current?.remove();map.current=null;api.current=null};
+  return()=>{mounted=false;if(timeout)clearTimeout(timeout);attributionObserver?.disconnect();setReady(false);map.current?.remove();map.current=null;api.current=null};
  },[position.lat,position.lon]);
 
  useEffect(()=>{
