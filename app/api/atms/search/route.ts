@@ -109,7 +109,7 @@ export async function GET(request:NextRequest){
   const lon=Number(request.nextUrl.searchParams.get('lon'));
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat< -5.5||lat>13.5||lon< -82||lon> -66.5)return NextResponse.json({error:'La ubicación recibida no está dentro de Colombia.'},{status:400});
   try{
-   const params=new URLSearchParams({format:'jsonv2',lat:String(lat),lon:String(lon),zoom:'10',addressdetails:'1'});
+   const params=new URLSearchParams({format:'jsonv2',lat:String(lat),lon:String(lon),zoom:'18',addressdetails:'1'});
    const response=await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`,{headers:{'Accept-Language':'es','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:86400}});
    if(!response.ok)throw new Error('No pudimos identificar la ciudad de esta ubicación.');
    const result=await response.json() as {display_name?:string;address?:Record<string,string>};
@@ -117,7 +117,12 @@ export async function GET(request:NextRequest){
    const city=address.city||address.town||address.municipality||address.village||address.county||'';
    const department=address.state||'';
    if(!city)return NextResponse.json({error:'No encontramos una ciudad cercana para consultar el directorio.'},{status:404});
-   return NextResponse.json({city,department,label:result.display_name||`${city}${department?`, ${department}`:''}`},{headers:{'Cache-Control':'private, max-age=3600'}});
+   const street=address.road||address.pedestrian||address.residential||address.footway||address.path||'';
+   const houseNumber=address.house_number||'';
+   const addressLine=[street,houseNumber?`# ${houseNumber}`:''].filter(Boolean).join(' ');
+   const neighbourhood=address.neighbourhood||address.suburb||address.quarter||'';
+   const formattedAddress=[addressLine,neighbourhood,city,department].filter((part,index,array)=>part&&array.indexOf(part)===index).join(', ');
+   return NextResponse.json({city,department,address:formattedAddress,label:result.display_name||`${city}${department?`, ${department}`:''}`},{headers:{'Cache-Control':'private, max-age=86400'}});
   }catch(error){return NextResponse.json({error:error instanceof Error?error.message:'No pudimos identificar la ciudad.'},{status:502})}
  }
  if(mode==='geocode'){

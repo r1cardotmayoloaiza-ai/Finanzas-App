@@ -20,12 +20,19 @@ function pointFromDirectory(entry:DirectoryAtm,lat:number,lon:number,label=''):P
  const precision=entry.coordinatePrecision==='address'?'coincidencia de dirección':entry.coordinatePrecision==='poi'?'punto identificado por nombre':entry.coordinatePrecision==='approximate'?'aproximada':label?'geocodificada':'aproximada';
  return {id:`directory/${entry.id}`,lat,lon,tags:{name:entry.name,operator:entry.bank||entry.source,network:directoryNetworkText(entry),'addr:street':entry.address,'addr:city':entry.city,'addr:state':entry.department,source:entry.coordinateSource||entry.source,'location:precision':precision,'coordinate:label':label||entry.coordinateLabel||'','directions:query':[entry.name,entry.address,entry.city,entry.department,'Colombia'].filter(Boolean).join(', ')}}
 }
+function directPointAddress(point:Point){
+ const tags=point.tags;
+ const street=tags['addr:street']||'';
+ const number=tags['addr:housenumber']||'';
+ return tags['addr:full']||(street&&number?`${street} # ${number}`:street||number)||tags['coordinate:label']||'';
+}
 
 export function AtmMap(){
- const [position,setPosition]=useState<Center|null>(DEFAULT_CENTER),[points,setPoints]=useState<Point[]>([]),[directory,setDirectory]=useState<DirectoryAtm[]>([]),[selected,setSelected]=useState<Point|null>(null),[filter,setFilter]=useState(''),[city,setCity]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos'),[origin,setOrigin]=useState('Manizales, Caldas'),[mapError,setMapError]=useState(''),[geocodingId,setGeocodingId]=useState('');
+ const [position,setPosition]=useState<Center|null>(DEFAULT_CENTER),[points,setPoints]=useState<Point[]>([]),[directory,setDirectory]=useState<DirectoryAtm[]>([]),[selected,setSelected]=useState<Point|null>(null),[addressDetails,setAddressDetails]=useState<{id:string;address:string;nearby:boolean;loading:boolean}|null>(null),[filter,setFilter]=useState(''),[city,setCity]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos'),[origin,setOrigin]=useState('Manizales, Caldas'),[mapError,setMapError]=useState(''),[geocodingId,setGeocodingId]=useState('');
  const lastAddressLookup=useRef(0);
  const pointsRef=useRef(points);pointsRef.current=points;
  const geocodedDirectory=useRef(new Map<string,Center&{label?:string}>());
+ const reverseAddressCache=useRef(new Map<string,string>());
  const [directoryLimit,setDirectoryLimit]=useState(40);
  useEffect(()=>{
   let active=true;
@@ -179,6 +186,25 @@ export function AtmMap(){
   const text=`${entry.name} ${entry.city} ${entry.department} ${entry.address} ${entry.code} ${entry.source} ${network}`;
   return matchesAtmNetwork(text,query)&&(bank==='Todos'||matchesAtmNetwork(network,selectedBank));
  });
+ const selectPoint=(point:Point)=>{
+  setSelected(point);
+  const direct=directPointAddress(point);
+  if(direct){setAddressDetails({id:point.id,address:direct,nearby:Boolean(point.tags['coordinate:label']&&!point.tags['addr:full']&&!point.tags['addr:street']),loading:false});return}
+  const cached=reverseAddressCache.current.get(point.id);
+  if(cached){setAddressDetails({id:point.id,address:cached,nearby:true,loading:false});return}
+  setAddressDetails({id:point.id,address:'',nearby:true,loading:true});
+  void (async()=>{
+   try{
+    const delay=Math.max(0,1100-(Date.now()-lastAddressLookup.current));if(delay)await new Promise(resolve=>setTimeout(resolve,delay));lastAddressLookup.current=Date.now();
+    const params=new URLSearchParams({mode:'reverse',lat:String(point.lat),lon:String(point.lon)});
+    const response=await fetch(`/api/atms/search?${params}`,{signal:AbortSignal.timeout(11000)});
+    const data=await response.json() as {address?:string;label?:string};
+    const address=data.address||data.label||'';
+    if(address)reverseAddressCache.current.set(point.id,address);
+    setAddressDetails(current=>current?.id===point.id?{id:point.id,address,nearby:true,loading:false}:current);
+   }catch{setAddressDetails(current=>current?.id===point.id?{id:point.id,address:'',nearby:true,loading:false}:current)}
+  })();
+ };
  const openDirectoryEntry=async(entry:DirectoryAtm)=>{
   setGeocodingId(entry.id);setError('');
   try{
@@ -213,14 +239,21 @@ export function AtmMap(){
    <button className="fin-secondary fin-atm-locate" type="button" onClick={locate} disabled={loading}><LocateFixed size={18}/>{loading?'Buscando…':'Usar mi ubicación'}</button>
    <p className="fin-atm-note">FINANZA muestra las ubicaciones de sus directorios y los cajeros publicados en OpenStreetMap. Los datos disponibles varían según el banco y la ciudad.</p>
    {error&&<div className="fin-atm-error" role="alert"><p>{error}</p>{!position&&city.trim()&&<a target="_blank" rel="noopener noreferrer" href={externalSearchUrl}>Buscar esta zona en Google Maps <ExternalLink size={16}/></a>}</div>}
-   {position&&<div className="fin-atm-map-stage"><AtmInteractiveMap position={position} points={shown} onSelect={setSelected} onMapError={setMapError}/>
+   {position&&<div className="fin-atm-map-stage"><AtmInteractiveMap position={position} points={shown} onSelect={selectPoint} onMapError={setMapError}/>
     {mapError&&<div className="fin-atm-map-error" role="alert"><strong>El mapa no pudo cargar las calles.</strong><span>Puedes abrir esta zona en Google Maps mientras lo volvemos a intentar.</span><a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/cajeros+autom%C3%A1ticos+${encodeURIComponent(origin||`${position.lat},${position.lon}`)}/@${position.lat},${position.lon},14z`}>Abrir zona en Google Maps <ExternalLink size={16}/></a></div>}
-    {selected&&<div className="fin-atm-selected" role="dialog" aria-label="Detalle del cajero"><button type="button" className="fin-atm-selected-close" aria-label="Cerrar detalle" onClick={()=>setSelected(null)}>×</button><h3>{selected.tags.name||selected.tags.operator||selected.tags.brand||'Cajero automático'}</h3><p>{[selected.tags['addr:street'],selected.tags['addr:housenumber']].filter(Boolean).join(' ')||'Dirección no registrada en el mapa'} · {distance(selected).toFixed(1)} km {origin?`desde ${origin}`:''}</p><p>Entidad: {selected.tags.operator||selected.tags.brand||'No informada'}</p>{selected.tags['location:precision']==='aproximada'?<p>Pin aproximado a partir de la dirección del directorio. Confirma el punto en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='geocodificada'?<p>Ubicación obtenida al geocodificar la dirección del directorio. Confirma el punto en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='coincidencia de dirección'?<p>Coincidencia de dirección en OpenStreetMap. Confirma el sitio en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='punto identificado por nombre'?<p>Punto identificado por nombre y ciudad; puede no señalar la entrada exacta. Confirma la ubicación en Google Maps.</p>:<p>Horario: {selected.tags.opening_hours||'No informado'} · Accesibilidad: {selected.tags.wheelchair==='yes'?'Indicada como accesible':selected.tags.wheelchair==='no'?'Indicada como no accesible':'Sin información'}</p>}<a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selected.tags['directions:query']||`${selected.lat},${selected.lon}`)}`}>Cómo llegar con Google Maps <ExternalLink size={16}/></a></div>}
+    {selected&&<div className="fin-atm-selected" role="dialog" aria-label="Detalle del cajero"><button type="button" className="fin-atm-selected-close" aria-label="Cerrar detalle" onClick={()=>setSelected(null)}>×</button><h3>{selected.tags.name||selected.tags.operator||selected.tags.brand||'Cajero automático'}</h3><p>{addressDetails?.id===selected.id?(addressDetails.address|| (addressDetails.loading?'Buscando dirección…':'Dirección cercana no disponible')):directPointAddress(selected)||'Dirección no registrada en el mapa'} · {distance(selected).toFixed(1)} km {origin?`desde ${origin}`:''}</p>{addressDetails?.id===selected.id&&addressDetails.nearby&&addressDetails.address&&<p className="fin-atm-note">Dirección cercana estimada con OpenStreetMap; confirma el punto antes de desplazarte.</p>}<p>Entidad: {selected.tags.operator||selected.tags.brand||'No informada'}</p>{selected.tags['location:precision']==='aproximada'?<p>Pin aproximado a partir de la dirección del directorio. Confirma el punto en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='geocodificada'?<p>Ubicación obtenida al geocodificar la dirección del directorio. Confirma el punto en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='coincidencia de dirección'?<p>Coincidencia de dirección en OpenStreetMap. Confirma el sitio en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='punto identificado por nombre'?<p>Punto identificado por nombre y ciudad; puede no señalar la entrada exacta. Confirma la ubicación en Google Maps.</p>:<p>Horario: {selected.tags.opening_hours||'No informado'} · Accesibilidad: {selected.tags.wheelchair==='yes'?'Indicada como accesible':selected.tags.wheelchair==='no'?'Indicada como no accesible':'Sin información'}</p>}<a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selected.tags['directions:query']||`${selected.lat},${selected.lon}`)}`}>Cómo llegar con Google Maps <ExternalLink size={16}/></a></div>}
    </div>}
    <p className="fin-atm-note">Mapa y datos: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">colaboradores de OpenStreetMap</a>. La cobertura y las direcciones dependen de los datos disponibles.</p>
   </div>
   {directory.length>0&&<div className="fin-panel"><div className="fin-atm-results-heading"><h3>Ubicaciones encontradas</h3><span>{shownDirectory.length} cajeros</span></div><p>Resultados de los listados disponibles. Comprueba la vigencia de la dirección antes de desplazarte.</p><div className="fin-atm-directory-list">{shownDirectory.slice(0,directoryLimit).map(entry=>{const destination=[entry.name,entry.address,entry.city,entry.department,'Colombia'].filter(Boolean).join(', ');const mapsUrl=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;return <article className="fin-atm-directory-item" key={entry.id}><div className="fin-atm-directory-copy"><strong>{entry.name}</strong><small>{entry.address||'Dirección no proporcionada'} · {entry.city}{entry.department?`, ${entry.department}`:''}</small><small>{entry.source}{entry.sourceUrl&&<> · <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">Ver fuente <ExternalLink size={13}/></a></>}</small></div><div className="fin-atm-directory-actions"><button type="button" className="fin-secondary" disabled={geocodingId===entry.id||!entry.address&&!(typeof entry.lat==='number'&&typeof entry.lon==='number')} onClick={()=>void openDirectoryEntry(entry)}>{geocodingId===entry.id?<LoaderCircle size={16} className="fin-spin"/>:<MapPin size={16}/>}Ver en el mapa</button><a href={mapsUrl} target="_blank" rel="noopener noreferrer">Cómo llegar <ExternalLink size={15}/></a></div></article>})}</div>{shownDirectory.length>directoryLimit&&<button className="fin-secondary fin-atm-more" type="button" onClick={()=>setDirectoryLimit(value=>value+40)}>Ver más ubicaciones ({shownDirectory.length-directoryLimit} restantes)</button>}<p className="fin-atm-note">Los pines se dibujan solo cuando la fuente entrega coordenadas o la dirección puede geocodificarse con precisión suficiente. Los listados locales conservan sus fechas de corte.</p></div>}
-  {position&&shown.length>0&&<div className="fin-panel"><div className="fin-atm-results-heading"><h3>Cajeros en el mapa</h3><span>{shown.length} puntos</span></div><p>{origin?`Cajeros ubicados en ${origin}.`:'Cajeros ubicados cerca de tu ubicación.'}</p>{networkForAtmEntity(bank)&&!['Lulo Bank','Nequi','dale!'].includes(bank)&&<p>{bank} tiene relación publicada con la red {networkForAtmEntity(bank)}. La compatibilidad y las tarifas dependen de cada cajero y tarjeta.</p>}<div className="fin-atm-results">{shown.map(point=><button key={point.id} onClick={()=>setSelected(point)} aria-pressed={selected?.id===point.id}><MapPin size={20}/><span><strong>{point.tags.name||point.tags.operator||point.tags.brand||'Cajero automático'}</strong><small>{[point.tags['addr:street'],point.tags['addr:housenumber']].filter(Boolean).join(' ')||'Dirección no registrada'} · {distance(point).toFixed(1)} km · {point.tags['location:precision']==='aproximada'?'Ubicación aproximada desde el directorio':`Fuente: ${point.tags.source||'OpenStreetMap'}`}</small></span></button>)}</div></div>}
+  {position&&shown.length>0&&<div className="fin-panel">
+   <div className="fin-atm-results-heading"><h3>Cajeros en el mapa</h3><span>{shown.length} puntos</span></div>
+   <p>{origin?`Cajeros ubicados en ${origin}.`:'Cajeros ubicados cerca de tu ubicación.'}</p>
+   {networkForAtmEntity(bank)&&!['Lulo Bank','Nequi','dale!'].includes(bank)&&<p>{bank} tiene relación publicada con la red {networkForAtmEntity(bank)}. La compatibilidad y las tarifas dependen de cada cajero y tarjeta.</p>}
+   <div className="fin-atm-results">{shown.map(point=><button key={point.id} onClick={()=>selectPoint(point)} aria-pressed={selected?.id===point.id}>
+    <MapPin size={20}/><span><strong>{point.tags.name||point.tags.operator||point.tags.brand||'Cajero automático'}</strong><small>{directPointAddress(point)||'Toca para consultar la dirección'} · {distance(point).toFixed(1)} km · {point.tags['location:precision']==='aproximada'?'Ubicación aproximada desde el directorio':`Fuente: ${point.tags.source||'OpenStreetMap'}`}</small></span>
+   </button>)}</div>
+  </div>}
   <div className="fin-panel" hidden><h3>Fuentes de referencia</h3><p>Verifica direcciones, horarios y servicios directamente con cada entidad.</p><div className="fin-atm-official">{official.map(([name,link])=><a key={name} href={link} target="_blank" rel="noopener noreferrer">{name}<ExternalLink size={16}/></a>)}</div></div>
  </section>;
 }
