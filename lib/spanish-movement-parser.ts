@@ -156,17 +156,60 @@ export function parseSpanishMovementText(
   };
 }
 
-// Dividir solo si cada fragmento contiene una cantidad reconocible: evita inventar valores.
+function amountTokenPattern() {
+  const numberWords = Object.keys(NUMBER_WORDS).sort((a, b) => b.length - a.length).join("|");
+  const wordAmount = `(?:${numberWords})(?:\\s+(?:y\\s+)?(?:${numberWords})){0,2}\\s+mil`;
+  return new RegExp(
+    `\\b(?:\\d+(?:[.,]\\d+)?\\s*(?:mill[oó]n(?:es)?|mil|k)|\\d{1,3}(?:[.,]\\d{3})+|\\d{3,9}|${wordAmount})\\b`,
+    "gi"
+  );
+}
+
+function cleanMovementConcept(value: string): string {
+  return value
+    .replace(/[,:;.!?]+/g, " ")
+    .replace(/\b(?:y|e|de|del|en|por|para|unos?|unas?|pesos?|cop|gast[eé]|pagu[eé]|compr[eé]|recib[ií]|me pagaron|me cobraron|cobr[eé]|vend[ií])\b/gi, " ")
+    .replace(/(?<![a-záéíóúñ])(?:gasté|pagué|compré|recibí|cobré|vendí)(?![a-záéíóúñ])/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Detecta cada monto de la frase completa (aunque el dictado no tenga pausas ni comas)
+// y toma el concepto que sigue a ese monto. Si algún concepto/monto queda ambiguo,
+// se pide revisión en vez de guardar varios movimientos incorrectos.
 export function parseSpanishMovements(rawText:string, defaultKind:"income"|"expense", categoryNames:string[]): ParsedMovement & {items?:ParsedMovement[]} {
   const text=rawText.trim();
-  const chunks=text.split(/\s*(?:[,;](?=\s|[a-záéíóú])|\s+y\s+)\s*/i).map(x=>x.trim()).filter(Boolean);
-  if(chunks.length>1 && chunks.length<=20 && chunks.every(x=>extractAmountCop(x)!==null)){
-    const items=chunks.map(x=>parseSpanishMovementText(x,defaultKind,categoryNames));
-    return {...items[0],transcript:text,items};
+  const amountMatches=[...text.matchAll(amountTokenPattern())];
+  if(amountMatches.length>20) return {...parseSpanishMovementText(text,defaultKind,categoryNames),amount:null,description:"Divide la frase en menos movimientos",transcript:text};
+
+  if(amountMatches.length>1){
+    const date=parseSpanishMovementText(text,defaultKind,categoryNames).date;
+    let currentKind: "income"|"expense"=defaultKind;
+    const items:ParsedMovement[]=[];
+    for(let index=0;index<amountMatches.length;index++){
+      const match=amountMatches[index];
+      const amount=extractAmountCop(match[0]);
+      const previousEnd=index===0?0:(amountMatches[index-1].index??0)+amountMatches[index-1][0].length;
+      currentKind=parseSpanishMovementText(text.slice(previousEnd,match.index??0),currentKind,categoryNames).kind;
+      const nextStart=amountMatches[index+1]?.index ?? text.length;
+      const rawConcept=text.slice((match.index ?? 0)+match[0].length,nextStart);
+      // Un "y ..." después del último monto puede ser otro gasto sin valor (p. ej. papas).
+      if(index===amountMatches.length-1 && /\b(?:y|e)\s+(?:unos?\s+|unas?\s+)?[a-záéíóúñ]{3,}/i.test(rawConcept)){
+        return {...parseSpanishMovementText(text,defaultKind,categoryNames),amount:null,description:"Revisa cada movimiento",transcript:text};
+      }
+      const concept=cleanMovementConcept(rawConcept);
+      if(!amount || !concept){
+        return {...parseSpanishMovementText(text,defaultKind,categoryNames),amount:null,description:"Revisa cada movimiento",transcript:text};
+      }
+      const itemKind=currentKind;
+      const matchedCategory=categoryNames.find(cat=>concept.toLocaleLowerCase("es-CO").includes(cat.toLocaleLowerCase("es-CO")))||null;
+      const normalizedConcept=concept.charAt(0).toLocaleUpperCase("es-CO")+concept.slice(1);
+      const description=itemKind==="expense"?`Gasto de ${normalizedConcept.toLocaleLowerCase("es-CO")}`:normalizedConcept;
+      items.push({kind:itemKind,amount,description:description.slice(0,120),date,categoryName:matchedCategory,notes:concept,source:"speech-local"});
+    }
+    return {...items[0],transcript:text,notes:text,items};
   }
-  if(chunks.length>1 && chunks.filter(x=>extractAmountCop(x)!==null).length>1){
-    return {...parseSpanishMovementText(text,defaultKind,categoryNames),amount:null,description:'Revisa cada movimiento',transcript:text};
-  }
+
   return parseSpanishMovementText(text,defaultKind,categoryNames);
 }
 

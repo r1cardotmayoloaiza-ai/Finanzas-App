@@ -90,6 +90,29 @@ function extractJsonObject(rawText: string): Record<string, unknown> {
   return (parsed && typeof parsed === "object" ? parsed : {}) as Record<string, unknown>;
 }
 
+function ensureTranscriptItems(
+  parsed: ParsedMovement & { items?: ParsedMovement[] },
+  body: RequestBody,
+  defaultKind: "income" | "expense",
+  categories: { name: string; kind: string }[]
+): ParsedMovement & { items?: ParsedMovement[] } {
+  if (body.mode === "image") return parsed;
+  const transcript = (body.transcript || parsed.transcript || "").trim();
+  if (!transcript) return parsed;
+
+  const split = parseSpanishMovements(
+    transcript,
+    defaultKind,
+    categories.filter((category) => category.kind === defaultKind).map((category) => category.name)
+  );
+  if (!split.items || split.items.length < 2) return { ...parsed, transcript };
+
+  // La IA puede transcribir bien la frase pero devolver un solo movimiento agregado.
+  // Para frases con varios importes, la separación determinista preserva cada par monto/concepto.
+  const items = split.items.map((item) => ({ ...item, source: parsed.source }));
+  return { ...items[0], transcript, notes: parsed.notes || transcript, items };
+}
+
 async function parseWithGemini(apiKey:string,body:RequestBody,defaultKind:"income"|"expense",categories:{name:string;kind:string}[]):Promise<ParsedMovement & {items?: ParsedMovement[]}>{
  const parts:Record<string,unknown>[]=[{text:buildPrompt(defaultKind,categories,body.transcript)}];
  if(body.base64&&body.mimeType){const cleanMime=body.mimeType.split(';')[0].trim()||(body.mode==='audio'?'audio/webm':'image/jpeg');parts.push({inlineData:{mimeType:cleanMime,data:body.base64}})}
@@ -197,13 +220,13 @@ export async function POST(request: NextRequest) {
     let providerError: unknown;
     if (geminiKey && (body.base64 || body.transcript)) {
       try {
-        const parsed = await parseWithGemini(geminiKey, body, defaultKind, categories);
+        const parsed = ensureTranscriptItems(await parseWithGemini(geminiKey, body, defaultKind, categories), body, defaultKind, categories);
         return NextResponse.json({ ok: true, parsed });
       } catch (error) { providerError = error; }
     }
     if (openAiKey && (body.base64 || body.transcript)) {
       try {
-        const parsed = await parseWithOpenAI(openAiKey, body, defaultKind, categories);
+        const parsed = ensureTranscriptItems(await parseWithOpenAI(openAiKey, body, defaultKind, categories), body, defaultKind, categories);
         return NextResponse.json({ ok: true, parsed });
       } catch (error) { providerError = error; }
     }
