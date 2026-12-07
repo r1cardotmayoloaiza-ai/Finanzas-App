@@ -1,9 +1,9 @@
 "use client";
 
-import {useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {LocateFixed,MapPin,ExternalLink,Landmark,Search,LoaderCircle} from 'lucide-react';
 import {AccountLogoIcon} from './bank-logo';
-import {matchesAtmNetwork,SERVIBANCA_PARTICIPANTS,RED_AVAL_BANKS,networkForAtmEntity} from '../../lib/atm-networks.mjs';
+import {matchesAtmNetwork,normalizeAtmText,SERVIBANCA_PARTICIPANTS,RED_AVAL_BANKS,networkForAtmEntity} from '../../lib/atm-networks.mjs';
 import {AtmInteractiveMap} from './atm-interactive-map';
 import {verifiedAtms} from '../../lib/verified-atms';
 
@@ -14,10 +14,64 @@ type DirectoryAtm={id:string;name:string;city:string;department:string;address:s
 const banks=['Todos','Bancolombia','Nequi','dale!','Red Aval / ATH','Servibanca',...new Set([...SERVIBANCA_PARTICIPANTS,...RED_AVAL_BANKS,'BBVA','Banco W','Banco Mundo Mujer','Banco Santander','Citi','Nu','JFK Cooperativa Financiera'])];
 const official=[['Bancolombia','https://www.bancolombia.com/puntos-de-atencion/buscar-en-mapa'],['DAVIbank / Davivienda','https://www.davibank.com/cajeros/lista-de-cajeros-automaticos'],['Banco de Bogotá','https://portalst.bancodebogota.com.co/s/minisitios/canales/index.html'],['BBVA','https://www.bbva.com.co/personas/servicios-digitales/cajeros.html'],['Banco de Occidente','https://www.bancodeoccidente.com.co/wps/wcm/connect/banco-de-occidente/85eb7bad-3810-4ec8-9477-8ff420e4e3fb/cajeros-banco-de-occidente.pdf?CVID=mAgxc7Z&MOD=AJPERES'],['Bancamía / red BBVA','https://www.bancamia.com.co/wp-content/uploads/2026/03/PLANTILLA-CAJEROS-BBVA.pdf'],['Western Union','https://www.westernunion.com/co/es/faq-agent-locations.html']];
 
+function directoryNetworkText(entry:DirectoryAtm){return entry.bank||(entry.source==='Servibanca'?`Servibanca ${SERVIBANCA_PARTICIPANTS.join(' ')}`:entry.source==='BBVA / Bancamía'?'BBVA Bancamía':'Davivienda DAVIbank')}
+function pointFromDirectory(entry:DirectoryAtm,lat:number,lon:number,label=''):Point{return {id:`directory/${entry.id}`,lat,lon,tags:{name:entry.name,operator:entry.bank||entry.source,network:directoryNetworkText(entry),'addr:street':entry.address,'addr:city':entry.city,'addr:state':entry.department,source:entry.coordinateSource||entry.source,'location:precision':entry.coordinatePrecision==='approximate'||entry.lat===undefined?'aproximada':'proporcionada por la fuente','coordinate:label':label||entry.coordinateLabel||'','directions:query':[entry.name,entry.address,entry.city,entry.department,'Colombia'].filter(Boolean).join(', ')}}}
+
 export function AtmMap(){
  const [position,setPosition]=useState<Center|null>(null),[points,setPoints]=useState<Point[]>([]),[directory,setDirectory]=useState<DirectoryAtm[]>([]),[selected,setSelected]=useState<Point|null>(null),[filter,setFilter]=useState(''),[city,setCity]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos'),[origin,setOrigin]=useState(''),[mapError,setMapError]=useState(''),[geocodingId,setGeocodingId]=useState('');
  const lastAddressLookup=useRef(0);
+ const pointsRef=useRef(points);pointsRef.current=points;
+ const geocodedDirectory=useRef(new Map<string,Center&{label?:string}>());
  const [directoryLimit,setDirectoryLimit]=useState(40);
+ const pinDirectoryEntries=useCallback(async(entries:DirectoryAtm[],center?:Center)=>{
+  const query=filter.trim();const selectedBank=bank.replace(/!$/,'');
+  const candidates=entries.filter(entry=>{const network=directoryNetworkText(entry);const text=`${entry.name} ${entry.city} ${entry.department} ${entry.address} ${entry.code} ${entry.source} ${network}`;return matchesAtmNetwork(text,query)&&(bank==='Todos'||matchesAtmNetwork(network,selectedBank))}).slice(0,20);
+  if(!candidates.length)return 0;
+  let added=0;
+  for(const entry of candidates){
+   try{
+    let point:Center&{label?:string};
+    if(typeof entry.lat==='number'&&typeof entry.lon==='number')point={lat:entry.lat,lon:entry.lon,label:entry.coordinateLabel};
+    else{
+     const key=normalizeAtmText(`${entry.address}|${entry.city}|${entry.department}`);
+     let stored:string|null=null;try{if(typeof window!=='undefined')stored=window.localStorage.getItem(`fin-atm-geocode:${key}`)}catch{}
+     let cached=geocodedDirectory.current.get(key);
+     if(!cached&&stored){try{cached=JSON.parse(stored) as Center&{label?:string};geocodedDirectory.current.set(key,cached)}catch{try{window.localStorage.removeItem(`fin-atm-geocode:${key}`)}catch{}}}
+     if(cached)point=cached;
+     else{
+      const delay=Math.max(0,1100-(Date.now()-lastAddressLookup.current));if(delay)await new Promise(resolve=>setTimeout(resolve,delay));lastAddressLookup.current=Date.now();
+      const params=new URLSearchParams({mode:'geocode',address:entry.address,city:entry.city,department:entry.department});
+      const response=await fetch(`/api/atms/search?${params}`,{signal:AbortSignal.timeout(11000)});
+      const data=await response.json() as {point?:Center&{label?:string};error?:string};
+      if(!response.ok||!data.point)continue;
+      point=data.point;geocodedDirectory.current.set(key,point);try{window.localStorage.setItem(`fin-atm-geocode:${key}`,JSON.stringify(point))}catch{}
+     }
+    }
+    if(center&&Math.hypot((point.lat-center.lat)*111,(point.lon-center.lon)*111*Math.cos(center.lat*Math.PI/180))>30)continue;
+    const pin=pointFromDirectory(entry,point.lat,point.lon,point.label);
+    setPoints(current=>[...current.filter(item=>item.id!==pin.id),pin]);setError('');added++;
+   }catch{continue}
+  }
+  return added;
+ },[bank,filter]);
+ useEffect(()=>{
+  if(!position||!directory.length||!directory.some(entry=>normalizeAtmText(entry.city)===normalizeAtmText(origin.split(',')[0])))return;
+  let active=true;
+  const timer=setTimeout(()=>{
+   void pinDirectoryEntries(directory,position).then(added=>{
+    if(!active)return;
+    if(added)setError('');
+    else if(!pointsRef.current.some(point=>{const text=Object.values(point.tags).join(' ');return matchesAtmNetwork(text,filter.trim())&&(bank==='Todos'||matchesAtmNetwork(text,bank.replace(/!$/,'')))})){
+     const hasCandidates=directory.some(entry=>{
+      const network=directoryNetworkText(entry);const text=`${entry.name} ${entry.city} ${entry.department} ${entry.address} ${entry.code} ${entry.source} ${network}`;
+      return matchesAtmNetwork(text,filter.trim())&&(bank==='Todos'||matchesAtmNetwork(network,bank.replace(/!$/,'')));
+     });
+     setError(hasCandidates?`El directorio tiene direcciones en ${origin||'esta ciudad'}, pero no logró convertirlas en coordenadas para poner pines.`:`No hay cajeros de ${bank} en el directorio cargado para ${origin||'esta ciudad'}.`);
+    }
+   }).catch(()=>{if(active&&!pointsRef.current.length)setError('No pudimos ubicar las direcciones del directorio en el mapa.');});
+  },350);
+  return()=>{active=false;clearTimeout(timer)};
+ },[bank,directory,filter,origin,pinDirectoryEntries,position]);
  const loadCity=async(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();const query=city.trim();if(!query)return;
   setLoading(true);setError('');setSelected(null);setMapError('');setPoints([]);setDirectory([]);setOrigin(query);setDirectoryLimit(40);
@@ -50,8 +104,9 @@ export function AtmMap(){
      combined=[...new Map([...combined,...(osmData.points||[])].map(point=>[point.id,point])).values()];setPoints(combined);
      const textForFilter=(point:Point)=>Object.values(point.tags).join(' ');
      const visible=combined.some(point=>matchesAtmNetwork(textForFilter(point),filter.trim().replace(/!$/,''))&&(bank==='Todos'||matchesAtmNetwork(textForFilter(point),bank.replace(/!$/,''))));
-     if(visible)setError('');
-     else{const matchingDirectory=localEntries.filter(entry=>{const network=entry.bank||(entry.source==='Servibanca'?`Servibanca ${SERVIBANCA_PARTICIPANTS.join(' ')}`:entry.source==='BBVA / Bancamía'?'BBVA Bancamía':'Davivienda DAVIbank');const text=`${entry.name} ${entry.city} ${entry.department} ${entry.address} ${entry.code} ${entry.source} ${network}`;return matchesAtmNetwork(text,filter.trim())&&(bank==='Todos'||matchesAtmNetwork(network,bank))}).length;setError(matchingDirectory?`Encontramos ${matchingDirectory} direcciones en ${place.label.split(',').slice(0,2).join(', ')}, pero no hay coordenadas de mapa suficientes para mostrarlas como pines.`:osmData.error||`No encontramos cajeros de ${bank==='Todos'?'esa zona':bank} con ubicación publicada.`)}
+     const matchingDirectory=localEntries.filter(entry=>{const network=directoryNetworkText(entry);const text=`${entry.name} ${entry.city} ${entry.department} ${entry.address} ${entry.code} ${entry.source} ${network}`;return matchesAtmNetwork(text,filter.trim())&&(bank==='Todos'||matchesAtmNetwork(network,bank))});
+     if(visible||matchingDirectory.length)setError('');
+     else setError(osmData.error||`No encontramos cajeros de ${bank==='Todos'?'esa zona':bank} con ubicación publicada.`);
     }catch(problem){setPoints(combined);setError(problem instanceof Error?`El mapa de ${place.label.split(',').slice(0,2).join(', ')} está listo, pero no pudimos cargar todos los pines: ${problem.message}`:'El mapa está listo, pero no pudimos cargar los pines.');}
    })();
   }catch(problem){setPosition(null);setPoints([]);setOrigin(query);setError(directoryCount?`No pudimos centrar el mapa ahora. Encontramos ${directoryCount} direcciones del directorio abajo; puedes abrir cualquiera en Google Maps.`:problem instanceof Error?problem.message:'No pudimos buscar esa ciudad. Revisa el nombre e inténtalo de nuevo.');}
@@ -74,7 +129,14 @@ export function AtmMap(){
     const osmData=await osmResponse.json() as {points?:Point[];error?:string};
     if(!osmResponse.ok)throw new Error(osmData.error||'No pudimos consultar OpenStreetMap.');
     const allPoints=[...new Map([...localPoints,...(osmData.points||[])].map(point=>[point.id,point])).values()];setPoints(allPoints);
-    if(!allPoints.some(point=>{const text=Object.values(point.tags).join(' ');return matchesAtmNetwork(text,filter.trim().replace(/!$/,''))&&(bank==='Todos'||matchesAtmNetwork(text,bank.replace(/!$/,'')))}))setError(osmData.error||'No encontramos cajeros con ubicación publicada cerca de este punto.');
+    const visible=allPoints.some(point=>{const text=Object.values(point.tags).join(' ');return matchesAtmNetwork(text,filter.trim().replace(/!$/,''))&&(bank==='Todos'||matchesAtmNetwork(text,bank.replace(/!$/,'')))});
+    const reverseResponse=await fetch(`/api/atms/search?mode=reverse&lat=${center.lat}&lon=${center.lon}`,{signal:AbortSignal.timeout(11000)});
+    const reverseData=await reverseResponse.json() as {city?:string;department?:string;error?:string};
+    if(reverseResponse.ok&&reverseData.city){
+     const directoryResponse=await fetch(`/api/atms/search?mode=directory&city=${encodeURIComponent(reverseData.city)}`,{signal:AbortSignal.timeout(10000)});
+     const directoryData=await directoryResponse.json() as {entries?:DirectoryAtm[]};const localEntries=directoryData.entries||[];setDirectory(localEntries);setOrigin(`${reverseData.city}${reverseData.department?`, ${reverseData.department}`:''}`);
+     if(!visible)setError(osmData.error||`No encontramos cajeros publicados cerca de ${reverseData.city}.`);else setError('');
+    }else if(!visible)setError(reverseData.error||osmData.error||'No encontramos cajeros ni una ciudad cercana para consultar el directorio.');
    }catch(problem){setError(problem instanceof Error?problem.message:'No pudimos consultar los cajeros cercanos; puedes reintentar o buscar una ciudad.')}
    finally{setLoading(false)}
   },()=>{setLoading(false);setError('No pudimos acceder a tu ubicación. Puedes buscar una ciudad sin activar el GPS.');},{enableHighAccuracy:false,timeout:15000,maximumAge:120000});
@@ -82,7 +144,6 @@ export function AtmMap(){
  const distance=(point:Point)=>{if(!position)return 0;const rad=Math.PI/180;const a=Math.sin((point.lat-position.lat)*rad/2)**2+Math.cos(position.lat*rad)*Math.cos(point.lat*rad)*Math.sin((point.lon-position.lon)*rad/2)**2;return 12742*Math.asin(Math.min(1,Math.sqrt(a)))};
  const query=filter.trim().replace(/!$/,'');const selectedBank=bank.replace(/!$/,'');
  const shown=points.filter(point=>{const text=Object.values(point.tags).join(' ');return matchesAtmNetwork(text,query)&&(bank==='Todos'||matchesAtmNetwork(text,selectedBank))}).sort((a,b)=>distance(a)-distance(b));
- const directoryNetworkText=(entry:DirectoryAtm)=>entry.bank|| (entry.source==='Servibanca'?`Servibanca ${SERVIBANCA_PARTICIPANTS.join(' ')}`:entry.source==='BBVA / Bancamía'?'BBVA Bancamía':'Davivienda DAVIbank');
  const shownDirectory=directory.filter(entry=>{
   const network=directoryNetworkText(entry);
   const text=`${entry.name} ${entry.city} ${entry.department} ${entry.address} ${entry.code} ${entry.source} ${network}`;
@@ -101,7 +162,7 @@ export function AtmMap(){
     if(!response.ok||!data.point)throw new Error(data.error||'No se pudo ubicar con precisión esta dirección.');
     point=data.point;
    }
-   const recordPoint:Point={id:`directory/${entry.id}`,lat:point.lat,lon:point.lon,tags:{name:entry.name,operator:entry.bank||entry.source,network:directoryNetworkText(entry),'addr:street':entry.address,'addr:city':entry.city,'addr:state':entry.department,source:entry.coordinateSource||entry.source,'location:precision':entry.coordinatePrecision==='approximate'||entry.lat===undefined?'aproximada':'proporcionada por la fuente','coordinate:label':entry.coordinateLabel||'','directions:query':[entry.name,entry.address,entry.city,entry.department,'Colombia'].filter(Boolean).join(', ')}};
+   const recordPoint=pointFromDirectory(entry,point.lat,point.lon,point.label);
    setPoints(previous=>[...previous.filter(item=>item.id!==recordPoint.id),recordPoint]);setPosition({lat:point.lat,lon:point.lon});setOrigin(`${entry.city}${entry.department?`, ${entry.department}`:''}`);setSelected(recordPoint);
   }catch(problem){setError(problem instanceof Error?problem.message:'No pudimos ubicar esa dirección. El enlace para abrirla en Google Maps sigue disponible.');}
   finally{setGeocodingId('')}
