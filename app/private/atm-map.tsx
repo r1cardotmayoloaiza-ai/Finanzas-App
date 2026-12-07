@@ -131,7 +131,7 @@ export function AtmMap(){
   },350);
   return()=>{active=false;clearTimeout(timer)};
  },[bank,directory,filter,origin,pinDirectoryEntries,position]);
- const searchCity=async(queryValue:string)=>{
+ const searchCity=async(queryValue:string,suggestion?:CitySuggestion)=>{
   const query=queryValue.trim();if(!query)return;
   setCity(query);setCityFocused(false);setCitySuggestions([]);
   setLoading(true);setError('');setSelected(null);setMapError('');setPoints([]);setDirectory([]);setOrigin(query);setDirectoryLimit(40);setPointLimit(40);
@@ -141,10 +141,15 @@ export function AtmMap(){
    const directoryData=await directoryResponse.json() as {entries?:DirectoryAtm[];error?:string};
    let localEntries:DirectoryAtm[]=[];
    if(directoryResponse.ok){localEntries=directoryData.entries||[];setDirectory(localEntries);directoryCount=localEntries.length}
-   const response=await fetch(`/api/atms/search?q=${encodeURIComponent(query)}`,{signal:AbortSignal.timeout(28000)});
-   const data=await response.json() as {place?:Place;error?:string};
-   if(!response.ok||!data.place)throw new Error(data.error||'No pudimos buscar esa ciudad. Inténtalo de nuevo.');
-   const place=data.place;
+   let place:Place|undefined;
+   if(typeof suggestion?.lat==='number'&&Number.isFinite(suggestion.lat)&&typeof suggestion.lon==='number'&&Number.isFinite(suggestion.lon)){
+    const padding=.12;place={center:{lat:suggestion.lat,lon:suggestion.lon},bounds:[suggestion.lat-padding,suggestion.lon-padding,suggestion.lat+padding,suggestion.lon+padding],label:suggestion.label};
+   }else{
+    const response=await fetch(`/api/atms/search?q=${encodeURIComponent(query)}`,{signal:AbortSignal.timeout(28000)});
+    const data=await response.json() as {place?:Place;error?:string};
+    if(!response.ok||!data.place)throw new Error(data.error||'No pudimos buscar esa ciudad. Inténtalo de nuevo.');
+    place=data.place;
+   }
    setPosition(place.center);setOrigin(place.label.split(',').slice(0,2).join(', '));
    window.setTimeout(()=>mapStageRef.current?.scrollIntoView({behavior:'smooth',block:'start'}),180);
    const [south,west,north,east]=place.bounds;const area=(north-south)*(east-west);
@@ -273,7 +278,7 @@ export function AtmMap(){
   <div className="fin-panel">
    <span className="fin-eyebrow">CAJEROS</span><h2>¿Dónde necesitas retirar?</h2>
    <form className="fin-atm-city-search" onSubmit={loadCity}>
-    <div className="fin-atm-city-field"><label className="fin-atm-search">Ciudad o municipio<input className="fin-atm-filter" value={city} onChange={event=>setCity(event.target.value)} onFocus={()=>setCityFocused(true)} onBlur={()=>setTimeout(()=>setCityFocused(false),140)} placeholder="Escribe una ciudad" autoComplete="off" required aria-autocomplete="list" aria-expanded={cityFocused&&citySuggestions.length>0} aria-controls="fin-atm-city-suggestions"/></label>{cityFocused&&city.trim().length>=2&&<div className="fin-atm-suggestions" id="fin-atm-city-suggestions" role="listbox">{suggestionLoading&&<span className="fin-atm-suggestions-status">Buscando municipios…</span>}{citySuggestions.map(item=><button type="button" role="option" key={item.query} onMouseDown={event=>event.preventDefault()} onClick={()=>void searchCity(item.query)}><MapPin size={16}/><span>{item.label}<small>Ver cajeros en el mapa</small></span></button>)}{!suggestionLoading&&!citySuggestions.length&&<span className="fin-atm-suggestions-status">Sin coincidencias; presiona Buscar para consultar esta ciudad.</span>}</div>}</div>
+    <div className="fin-atm-city-field"><label className="fin-atm-search">Ciudad o municipio<input className="fin-atm-filter" value={city} onChange={event=>setCity(event.target.value)} onFocus={()=>setCityFocused(true)} onBlur={()=>setTimeout(()=>setCityFocused(false),140)} placeholder="Escribe una ciudad" autoComplete="off" required aria-autocomplete="list" aria-expanded={cityFocused&&citySuggestions.length>0} aria-controls="fin-atm-city-suggestions"/></label>{cityFocused&&city.trim().length>=2&&<div className="fin-atm-suggestions" id="fin-atm-city-suggestions" role="listbox">{suggestionLoading&&<span className="fin-atm-suggestions-status">Buscando municipios…</span>}{citySuggestions.map(item=><button type="button" role="option" key={item.query} onMouseDown={event=>event.preventDefault()} onClick={()=>void searchCity(item.query,item)}><MapPin size={16}/><span>{item.label}<small>Ver cajeros en el mapa</small></span></button>)}{!suggestionLoading&&!citySuggestions.length&&<span className="fin-atm-suggestions-status">Sin coincidencias; presiona Buscar para consultar esta ciudad.</span>}</div>}</div>
     <button className="fin-primary fin-atm-locate" type="submit" disabled={loading||!city.trim()}>{loading?<LoaderCircle size={18} className="fin-spin"/>:<Search size={18}/>}Buscar</button>
    </form>
    <div className="fin-atm-city-shortcuts" aria-label="Ciudades principales">{['Manizales','Bogotá','Medellín','Cali','Barranquilla'].map(name=><button type="button" key={name} aria-pressed={normalizeAtmText(city)===normalizeAtmText(name)} onClick={()=>void searchCity(name)}>{name}</button>)}</div>
