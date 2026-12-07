@@ -28,7 +28,7 @@ export function AtmInteractiveMap({position,points,onSelect,onMapError,mapGestur
    api.current=module;
    setReady(false);
    module.setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs',import.meta.url).toString());
-   const instance=new module.Map({container:element.current,style:'https://tiles.openfreemap.org/styles/fiord',center:[position.lon,position.lat],zoom:15,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false,dragPan:true,touchZoomRotate:true,cooperativeGestures:true});
+   const instance=new module.Map({container:element.current,style:'https://tiles.openfreemap.org/styles/fiord',transformStyle:(_previousStyle,nextStyle)=>{for(const source of Object.values(nextStyle.sources??{})){if('attribution'in source&&typeof source.attribution==='string')source.attribution=source.attribution.replace(/(?:<a[^>]*>)?\s*OpenFreeMap\s*(?:<\/a>)?/gi,'').trim()}return nextStyle},center:[position.lon,position.lat],zoom:15,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false,dragPan:true,touchZoomRotate:true,cooperativeGestures:true});
    instance.addControl(new module.NavigationControl({showCompass:false,visualizePitch:false}),'top-right');
    instance.addControl(new module.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),'top-right');
    instance.on('load',()=>{
