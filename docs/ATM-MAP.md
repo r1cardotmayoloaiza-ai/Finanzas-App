@@ -1,29 +1,37 @@
 # Mapa de cajeros FINANZA
 
-## Integración activa
+## Cómo funciona
 
-- La pantalla usa Google Maps JavaScript API como mapa base y Places API (New) para buscar lugares clasificados por Google como cajeros (`atm`). Los resultados se muestran únicamente sobre el mapa de Google para cumplir las condiciones de Google Maps Platform.
-- FINANZA conserva su interfaz: búsqueda por ciudad y banco/red, filtros con isotipos, ubicación opcional, pines seleccionables, tarjetas de resultados y botón para abrir indicaciones en Google Maps.
-- La consulta prioriza el banco seleccionado y, cuando corresponde, intenta también la red asociada: Lulo Bank e Itaú / Servibanca; Nequi / Bancolombia; dale! y bancos de Grupo Aval / ATH; otros participantes de Servibanca. Las relaciones sirven como consultas de apoyo y no confirman tarifas o aceptación de cada tarjeta.
-- Los lugares y coordenadas se usan en la sesión para dibujar el mapa. FINANZA no los incorpora a su directorio propio ni los almacena. Google puede devolver menos resultados que los existentes en la calle, y la cobertura/nombre del banco depende de la ficha de Google.
+- La aplicación usa MapLibre con el estilo Fiord de OpenFreeMap para dibujar el mapa propio. No requiere clave de Google ni cuenta de facturación.
+- Al abrir Cajeros, el mapa muestra los puntos locales con coordenadas guardadas dentro de la zona visible. La persona también puede buscar cualquier ciudad o municipio de Colombia sin activar el GPS.
+- Al buscar una ciudad se consultan el directorio FINANZA y los cajeros que OpenStreetMap publica en esa zona. El banco/red filtra ambos resultados; cuando una dirección del directorio no tiene coordenadas, FINANZA intenta geocodificar hasta 20 coincidencias bajo demanda y guarda el resultado en el navegador para reutilizarlo.
+- Los pines abren una ficha con nombre, dirección disponible, entidad/fuente y un enlace de indicaciones. El enlace abre Google Maps; no se llama a Google Places ni a Maps JavaScript API.
+- Los bancos que comparten red se pueden buscar por su nombre y por la red relacionada. Una relación de red no garantiza compatibilidad de tarjeta, tarifas ni disponibilidad del cajero.
 
-## Configuración necesaria en Google Cloud y Vercel
+## Datos incorporados y límites
 
-1. Crear o elegir un proyecto de Google Cloud y asociar una cuenta de facturación.
-2. Activar **Maps JavaScript API** y **Places API (New)**.
-3. Crear una clave de navegador restringida por HTTP referrers al dominio de producción de FINANZA, al dominio de preview que se vaya a utilizar y a `http://localhost:3000/*` para desarrollo. Restringir también la clave a esas dos APIs.
-4. Agregar en Vercel la variable `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` con la clave. Configurar Preview y Production (y Development si aplica) y volver a desplegar.
-5. Mantener cuotas y alertas de presupuesto en Google Cloud. La facturación debe estar activa para que Google sirva las APIs; superar los niveles incluidos puede generar cargos.
+- `data/atm-directory.json` conserva 5.084 registros de Servibanca, Davivienda y BBVA/Bancamía. La última pasada local con Photon sobre el extracto de OpenStreetMap de Colombia asignó coordenadas a 2.381 registros (130 coincidencias de dirección, 1.706 puntos identificados por nombre y 545 aproximadas). Cada fila conserva la etiqueta geográfica y la procedencia; se muestran todas las coincidencias del directorio con coordenadas para la ciudad seleccionada. No se asigna un centro de ciudad como sustituto de una dirección.
+- Los listados recibidos tienen fechas de corte entre 2023 y 2024. No se deben presentar como un inventario vigente garantizado; las fuentes y fechas permanecen asociadas a los resultados.
+- `Puntos-de-Recaudo-Banco-Contactar.xlsx` contiene corresponsales/puntos de recaudo, no cajeros automáticos. Se excluye de esta capa para no mostrar un corresponsal como ATM.
+- No se inventan coordenadas ni se copian fichas de Google Maps. Si una dirección no se puede ubicar con confianza, sigue apareciendo en el directorio y no recibe un pin falso.
 
-La clave `NEXT_PUBLIC_` queda visible para el navegador. Eso es normal para Maps JavaScript; no se debe usar una clave privada de servidor. Su protección depende de las restricciones de referrer/API y cuotas.
+## Servicios gratuitos y disponibilidad
 
-## Prueba manual después de configurar
+- OpenFreeMap publica estilos vectoriales gratuitos y utilizables comercialmente, pero su servicio público se ofrece sin SLA y puede cambiar o dejar de estar disponible.
+- Photon y las instancias públicas de Overpass son servicios compartidos: pueden limitar peticiones, tardar o no tener datos suficientes. El proceso masivo se ejecuta contra un índice Photon local, no contra un geocodificador público compartido. La búsqueda interactiva de ciudad conserva alternativas gratuitas y puede depender de disponibilidad de red.
+- Para disponibilidad garantizada, cobertura oficial completa o geocodificar masivamente todo el catálogo se necesitaría una fuente con coordenadas autorizada, infraestructura propia o un proveedor con condiciones de servicio. Esta versión no promete cobertura completa de todos los cajeros de Colombia.
 
-- Abrir Cajeros, buscar `Salamina, Caldas` y escribir `Itaú`; comprobar si Places devuelve cajeros y ver los puntos en el mapa.
-- Probar `Medellín` + `Bancolombia`, `Lulo Bank` y `Servibanca`.
-- Tocar un pin y verificar dirección y enlace de indicaciones.
-- Probar GPS solo después de pulsar «Usar mi ubicación».
+## Fuentes de redes consultadas
 
-## Datos previos
+- Servibanca: [localizador de cajeros](https://www.servibanca.com.co/cajeros) y [entidades participantes](https://www.servibanca.com.co/entidades-participantes/quienes-son).
+- Red Aval / ATH: [buscador de puntos Grupo Aval](https://www.grupoaval.com/BuscadordePuntosAval/) y [Red Aval](https://www.redaval.com.co/).
+- Nequi: [canales oficiales](https://www.nequi.com.co/personas/usa-tu-plata/canales-nequi).
+- BBVA y Bancamía: [cajeros BBVA](https://www.bbva.com.co/personas/servicios-digitales/cajeros.html).
+- Las relaciones de entidades son datos de filtro, no promesas de que todos sus clientes puedan retirar sin costo en cada punto.
 
-Los directorios de cajeros recibidos siguen preservados en el repositorio como material histórico/de consulta, pero no se usan para inventar pines. Las direcciones de esas hojas no sustituyen coordenadas verificadas. La tabla de Puntos de Recaudo Banco Contactar contiene corresponsales/recaudadores y no debe mezclarse con cajeros automáticos.
+## Regeocodificación local del catálogo
+
+- Requiere Docker Desktop, el extracto oficial de datos abiertos de OpenStreetMap Colombia y una instancia Photon local en `http://127.0.0.1:2322`.
+- Ejecutar `node scripts/geocode-atm-directory.mjs`. Los resultados se guardan en el JSON de datos del repositorio; el caché de la pasada queda en la carpeta temporal del sistema.
+- Para repetir búsquedas que previamente no encontraron una coincidencia y probar hasta 20 candidatos locales: `FINANZA_RETRY_NULLS=1 node scripts/geocode-atm-directory.mjs` (en PowerShell: `$env:FINANZA_RETRY_NULLS='1'; node scripts/geocode-atm-directory.mjs`).
+- Las coincidencias aproximadas o por POI deben mostrarse como tales. Direcciones sin resultado confiable permanecen en el directorio y no reciben pin inventado.

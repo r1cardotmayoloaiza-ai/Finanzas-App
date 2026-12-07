@@ -8,6 +8,7 @@ export const maxDuration=30;
 type Center={lat:number;lon:number};
 type Place={center:Center;bounds:[number,number,number,number];label:string};
 type OsmItem={type:string;id:number;lat?:number;lon?:number;center?:Center;tags?:Record<string,string>};
+type PhotonFeature={geometry?:{coordinates?:[number,number]};bbox?:[number,number,number,number];properties?:{countrycode?:string;name?:string;street?:string;housenumber?:string;city?:string;district?:string;county?:string;state?:string;country?:string;type?:string;osm_value?:string}};
 type DirectoryEntry={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string;bank?:string;lat?:number;lon?:number;coordinateSource?:string;coordinatePrecision?:string;coordinateLabel?:string};
 const directory=atmDirectory as DirectoryEntry[];
 const atmPointsCache=new Map<string,{expires:number;value:{points:ReturnType<typeof asPoints>;error:string}}>();
@@ -30,11 +31,30 @@ function directoryPoints(bounds:Place['bounds']){
   if(item.source==='Servibanca')network=`Servibanca ${SERVIBANCA_PARTICIPANTS.join(' ')}`;
   else if(item.source==='BBVA / Bancamía')network='BBVA Bancamía';
   else if(item.source==='Davivienda')network='Davivienda DAVIbank';
-  return {id:`directory/${item.id}`,lat:item.lat!,lon:item.lon!,tags:{name:item.name,operator:item.bank||item.source,network,'addr:street':item.address,'addr:city':item.city,'addr:state':item.department,source:item.coordinateSource||item.source,'location:precision':item.coordinatePrecision==='approximate'?'aproximada':'proporcionada por la fuente','coordinate:label':item.coordinateLabel||'', 'directions:query':[item.name,item.address,item.city,item.department,'Colombia'].filter(Boolean).join(', ')}};
+  const precision=item.coordinatePrecision==='address'?'coincidencia de dirección':item.coordinatePrecision==='poi'?'punto identificado por nombre':item.coordinatePrecision==='approximate'?'aproximada':'geocodificada';
+  return {id:`directory/${item.id}`,lat:item.lat!,lon:item.lon!,tags:{name:item.name,operator:item.bank||item.source,network,'addr:street':item.address,'addr:city':item.city,'addr:state':item.department,source:item.coordinateSource||item.source,'location:precision':precision,'coordinate:label':item.coordinateLabel||'', 'directions:query':[item.name,item.address,item.city,item.department,'Colombia'].filter(Boolean).join(', ')}};
  });
 }
 
+function photonLabel(properties:NonNullable<PhotonFeature['properties']>){return [properties.name,properties.street,properties.city,properties.district,properties.state,properties.country].filter(Boolean).filter((value,index,array)=>array.indexOf(value)===index).join(', ')}
+
+async function findPhotonPlace(query:string):Promise<Place>{
+ const params=new URLSearchParams({q:`${query}, Colombia`,limit:'1'});
+ const response=await fetch(`https://photon.komoot.io/api/?${params}`,{headers:{'Accept-Language':'en','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:3600}});
+ if(!response.ok)throw new Error('El buscador gratuito de ciudades no respondió.');
+ const data=await response.json() as {features?:PhotonFeature[]};
+ const feature=(data.features||[]).find(item=>item.properties?.countrycode?.toUpperCase()==='CO'&&item.geometry?.coordinates?.length===2);
+ if(!feature?.geometry?.coordinates||!feature.properties)throw new Error('No encontramos esa ciudad o municipio en Colombia.');
+ const [lon,lat]=feature.geometry.coordinates;
+ const [west,south,east,north]=feature.bbox||[lon-.1,lat-.1,lon+.1,lat+.1];
+ return {center:{lat,lon},bounds:[south,west,north,east],label:photonLabel(feature.properties)||query};
+}
+
 async function findPlace(query:string):Promise<Place>{
+ try{return await findNominatimPlace(query)}catch{return findPhotonPlace(query)}
+}
+
+async function findNominatimPlace(query:string):Promise<Place>{
  const params=new URLSearchParams({format:'jsonv2',countrycodes:'co',addressdetails:'1',limit:'1',q:`${query}, Colombia`});
  const response=await fetch(`https://nominatim.openstreetmap.org/search?${params}`,{headers:{'Accept-Language':'es','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:3600}});
  if(!response.ok)throw new Error('No pudimos consultar el buscador de ciudades. Inténtalo de nuevo.');
@@ -101,14 +121,15 @@ export async function GET(request:NextRequest){
   }catch(error){return NextResponse.json({error:error instanceof Error?error.message:'No pudimos identificar la ciudad.'},{status:502})}
  }
  if(mode==='geocode'){
+  const name=request.nextUrl.searchParams.get('name')?.trim().slice(0,120)||'';
   const address=request.nextUrl.searchParams.get('address')?.trim().slice(0,160)||'';
   const city=request.nextUrl.searchParams.get('city')?.trim().slice(0,80)||'';
   const department=request.nextUrl.searchParams.get('department')?.trim().slice(0,80)||'';
   if(!address||!city)return NextResponse.json({error:'Este registro no tiene una dirección suficiente para ubicarlo.'},{status:400});
   try{
-   const q=[address,city,department,'Colombia'].filter(Boolean).join(', ');
+   const q=[name,address,city,department,'Colombia'].filter(Boolean).join(', ');
    const params=new URLSearchParams({format:'jsonv2',countrycodes:'co',addressdetails:'1',limit:'1',q});
-   const response=await fetch(`https://nominatim.openstreetmap.org/search?${params}`,{headers:{'Accept-Language':'es','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:86400}});
+   const response=await fetch(`https://nominatim.openstreetmap.org/search?${params}`,{headers:{'Accept-Language':'es','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:2592000}});
    if(!response.ok)throw new Error('El buscador de direcciones no respondió.');
    const found=(await response.json() as {lat:string;lon:string;display_name:string;type?:string;class?:string;address?:Record<string,string> }[])[0];
    const normalizedCity=normalizeAtmText(city);
@@ -117,10 +138,28 @@ export async function GET(request:NextRequest){
    // A named ATM host (mall, supermarket, terminal) can be precisely geocoded
    // even when Nominatim does not return a road field. Reject only city/region
    // centroids; otherwise valid POIs were silently discarded and no pins appeared.
-   if(!found||!resultText.includes(normalizedCity)||broadPlace){
-    return NextResponse.json({error:'No encontramos un punto suficientemente preciso para ponerlo en el mapa. La dirección del directorio sigue disponible para abrirla en Google Maps.'},{headers:{'Cache-Control':'private, max-age=60'}});
+   if(found&&resultText.includes(normalizedCity)&&!broadPlace){
+    return NextResponse.json({point:{lat:Number(found.lat),lon:Number(found.lon),label:found.display_name}},{headers:{'Cache-Control':'public, max-age=2592000, stale-while-revalidate=604800'}});
    }
-   return NextResponse.json({point:{lat:Number(found.lat),lon:Number(found.lon),label:found.display_name}},{headers:{'Cache-Control':'public, max-age=86400, stale-while-revalidate=604800'}});
+   const photonParams=new URLSearchParams({q,limit:'1'});
+   const photonResponse=await fetch(`https://photon.komoot.io/api/?${photonParams}`,{headers:{'Accept-Language':'en','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:2592000}});
+   if(!photonResponse.ok)throw new Error('El buscador de direcciones no respondió.');
+   const photonData=await photonResponse.json() as {features?:PhotonFeature[]};
+   const candidates=photonData.features||[];
+   const feature=candidates.find(item=>{
+    const properties=item.properties;
+    const coordinates=item.geometry?.coordinates;
+    if(!properties||properties.countrycode?.toUpperCase()!=='CO'||!coordinates||coordinates.length!==2)return false;
+    const featureText=normalizeAtmText(photonLabel(properties));
+    const kind=normalizeAtmText(properties.type||properties.osm_value||'');
+    const isBroad=/^(city|county|state|country|district|municipality|postcode|region|locality)$/.test(kind);
+    return featureText.includes(normalizedCity)&&!isBroad;
+   });
+   if(!feature?.geometry?.coordinates||!feature.properties){
+    return NextResponse.json({error:'No encontramos una coincidencia precisa para poner el pin. La dirección del directorio sigue disponible para abrirla en Google Maps.'},{headers:{'Cache-Control':'private, max-age=300'}});
+   }
+   const [lon,lat]=feature.geometry.coordinates;
+   return NextResponse.json({point:{lat,lon,label:photonLabel(feature.properties)||q}},{headers:{'Cache-Control':'public, max-age=2592000, stale-while-revalidate=604800'}});
   }catch(error){
    return NextResponse.json({error:error instanceof Error?error.message:'No pudimos ubicar esta dirección.'},{status:502});
   }
