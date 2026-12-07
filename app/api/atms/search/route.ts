@@ -84,6 +84,22 @@ async function findAtms(bounds:Place['bounds']):Promise<{points:ReturnType<typeo
 
 export async function GET(request:NextRequest){
  const mode=request.nextUrl.searchParams.get('mode');
+ if(mode==='reverse'){
+  const lat=Number(request.nextUrl.searchParams.get('lat'));
+  const lon=Number(request.nextUrl.searchParams.get('lon'));
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat< -5.5||lat>13.5||lon< -82||lon> -66.5)return NextResponse.json({error:'La ubicación recibida no está dentro de Colombia.'},{status:400});
+  try{
+   const params=new URLSearchParams({format:'jsonv2',lat:String(lat),lon:String(lon),zoom:'10',addressdetails:'1'});
+   const response=await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`,{headers:{'Accept-Language':'es','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:86400}});
+   if(!response.ok)throw new Error('No pudimos identificar la ciudad de esta ubicación.');
+   const result=await response.json() as {display_name?:string;address?:Record<string,string>};
+   const address=result.address||{};
+   const city=address.city||address.town||address.municipality||address.village||address.county||'';
+   const department=address.state||'';
+   if(!city)return NextResponse.json({error:'No encontramos una ciudad cercana para consultar el directorio.'},{status:404});
+   return NextResponse.json({city,department,label:result.display_name||`${city}${department?`, ${department}`:''}`},{headers:{'Cache-Control':'private, max-age=3600'}});
+  }catch(error){return NextResponse.json({error:error instanceof Error?error.message:'No pudimos identificar la ciudad.'},{status:502})}
+ }
  if(mode==='geocode'){
   const address=request.nextUrl.searchParams.get('address')?.trim().slice(0,160)||'';
   const city=request.nextUrl.searchParams.get('city')?.trim().slice(0,80)||'';
@@ -97,9 +113,11 @@ export async function GET(request:NextRequest){
    const found=(await response.json() as {lat:string;lon:string;display_name:string;type?:string;class?:string;address?:Record<string,string> }[])[0];
    const normalizedCity=normalizeAtmText(city);
    const resultText=normalizeAtmText(found?.display_name||'');
-   const street=found?.address?.road||found?.address?.pedestrian||found?.address?.residential||'';
    const broadPlace=['city','county','state','administrative','municipality'].includes(found?.type||'');
-   if(!found||!resultText.includes(normalizedCity)||broadPlace||!street){
+   // A named ATM host (mall, supermarket, terminal) can be precisely geocoded
+   // even when Nominatim does not return a road field. Reject only city/region
+   // centroids; otherwise valid POIs were silently discarded and no pins appeared.
+   if(!found||!resultText.includes(normalizedCity)||broadPlace){
     return NextResponse.json({error:'No encontramos un punto suficientemente preciso para ponerlo en el mapa. La dirección del directorio sigue disponible para abrirla en Google Maps.'},{headers:{'Cache-Control':'private, max-age=60'}});
    }
    return NextResponse.json({point:{lat:Number(found.lat),lon:Number(found.lon),label:found.display_name}},{headers:{'Cache-Control':'public, max-age=86400, stale-while-revalidate=604800'}});

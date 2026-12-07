@@ -9,7 +9,11 @@ out/
 .env
 .env.local
 .env*.local
+.env.*
+!.env.example
 *.log
+supabase/.branches/
+supabase/.temp/
 
 # Vercel and editor metadata
 .vercel/
