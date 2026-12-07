@@ -105,6 +105,26 @@ async function findAtms(bounds:Place['bounds']):Promise<{points:ReturnType<typeo
 
 export async function GET(request:NextRequest){
  const mode=request.nextUrl.searchParams.get('mode');
+ if(mode==='suggest'){
+  const query=request.nextUrl.searchParams.get('q')?.trim().slice(0,100)||'';
+  if(query.length<2)return NextResponse.json({suggestions:[]},{headers:{'Cache-Control':'private, max-age=60'}});
+  try{
+   const params=new URLSearchParams({q:`${query}, Colombia`,limit:'8',lang:'es'});
+   const response=await fetch(`https://photon.komoot.io/api/?${params}`,{headers:{'Accept-Language':'es','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(7000),next:{revalidate:300}});
+   if(!response.ok)throw new Error('No se pudieron consultar sugerencias.');
+   const data=await response.json() as {features?:PhotonFeature[]};
+   const seen=new Set<string>();
+   const suggestions=(data.features||[]).flatMap(feature=>{
+    const properties=feature.properties;if(!properties||properties.countrycode?.toUpperCase()!=='CO'||!feature.geometry?.coordinates)return [];
+    const name=properties.name||properties.city||properties.district||properties.county||'';
+    if(!name)return [];
+    const department=properties.state||'';const query=[name,department].filter(Boolean).join(', ');const key=normalizeAtmText(query);
+    if(seen.has(key))return [];seen.add(key);
+    return [{query,label:query,lat:feature.geometry.coordinates[1],lon:feature.geometry.coordinates[0]}];
+   }).slice(0,6);
+   return NextResponse.json({suggestions},{headers:{'Cache-Control':'private, max-age=300, stale-while-revalidate=1800'}});
+  }catch{return NextResponse.json({suggestions:[]},{headers:{'Cache-Control':'private, max-age=60'}})}
+ }
  if(mode==='reverse'){
   const lat=Number(request.nextUrl.searchParams.get('lat'));
   const lon=Number(request.nextUrl.searchParams.get('lon'));
