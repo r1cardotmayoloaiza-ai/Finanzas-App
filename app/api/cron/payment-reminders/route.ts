@@ -2,6 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import * as webpush from 'web-push';
 import {pushServer} from '../../../../lib/push-server';
 import {addDays,allowedPushEndpoint,remindersForDay} from '../../../../lib/payment-reminders.mjs';
+import {paymentReminderMessage} from '../../../../lib/payment-reminder-copy.mjs';
 
 export const dynamic='force-dynamic';
 export const maxDuration=60;
@@ -18,7 +19,7 @@ export async function GET(request:Request){
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   async function all<T>(table:string,columns:string,order:string){const out:T[]=[];for(let offset=0;;offset+=500){let q=db.from(table).select(columns).order(order);if(table==='scheduled_payment_occurrences')q=q.gte('due_on',addDays(today,-1)).lte('due_on',addDays(today,5)).order('due_on');const r=await q.range(offset,offset+499);if(r.error)throw r.error;out.push(...r.data as T[]);if(r.data.length<500)return out;}}
   const [payments,subscriptions,occurrences]=await Promise.all([all<Payment>('scheduled_payments','id,owner_id,starts_on,frequency,archived','id'),all<Subscription>('push_subscriptions','id,owner_id,endpoint,p256dh,auth_key','id'),all<Occurrence>('scheduled_payment_occurrences','payment_id,due_on,completed','payment_id')]);
-  const completed=new Set(occurrences.filter(o=>o.completed).map(o=>`${o.payment_id}/${o.due_on}`));let sent=0,failed=0;
+  const completed=new Set(occurrences.filter(o=>o.completed).map(o=>`${o.payment_id}/${o.due_on}`));const messageCache=new Map<string,string>();let sent=0,failed=0;
   for(const payment of payments){for(const reminder of remindersForDay(payment,today)){
    if(completed.has(`${payment.id}/${reminder.due}`))continue;
    for(const sub of subscriptions.filter(x=>x.owner_id===payment.owner_id)){
@@ -31,8 +32,9 @@ export async function GET(request:Request){
      if(!latestPayment.data||latestPayment.data.archived||latestOccurrence.data?.completed){const done=await db.from('push_delivery_attempts').update({status:'sent',updated_at:new Date().toISOString()}).match(filters);if(done.error)throw done.error;continue;}
      const name=typeof latestPayment.data.title==='string'?latestPayment.data.title.trim().replace(/\s+/g,' ').slice(0,100):'';
      const subject=name||'un pago programado';
-     const body=reminder.offset===1?`Tienes pendiente ${subject}, que venció ayer.`:reminder.offset===0?`Hoy debes pagar ${subject}.`:`En ${-reminder.offset} ${reminder.offset===-1?'día':'días'} debes pagar ${subject}.`;
-     await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth_key}},JSON.stringify({title:'FINANZA',body}),{TTL:86400,urgency:'high'});
+     const messageKey=`${payment.id}/${reminder.due}/${reminder.offset}`;let body=messageCache.get(messageKey);if(!body){body=await paymentReminderMessage(subject,reminder.offset);messageCache.set(messageKey,body)}
+     const title=reminder.offset<0?`Pago próximo: ${subject}`:reminder.offset===0?`Pago para hoy: ${subject}`:`Pago pendiente: ${subject}`;
+     await webpush.sendNotification({endpoint:sub.endpoint,keys:{p256dh:sub.p256dh,auth:sub.auth_key}},JSON.stringify({title,body}),{TTL:86400,urgency:'high'});
      const done=await db.from('push_delivery_attempts').update({status:'sent',updated_at:new Date().toISOString()}).match(filters);if(done.error)throw done.error;sent++;
     }catch(err){failed++;const code=(err as {statusCode?:number})?.statusCode;if(code===404||code===410){await db.from('push_subscriptions').delete().eq('id',sub.id);}else await db.from('push_delivery_attempts').update({status:'failed',locked_until:new Date().toISOString(),updated_at:new Date().toISOString()}).match(filters);}
    }
