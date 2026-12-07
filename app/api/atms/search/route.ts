@@ -31,15 +31,16 @@ function directoryPoints(bounds:Place['bounds']){
   if(item.source==='Servibanca')network=`Servibanca ${SERVIBANCA_PARTICIPANTS.join(' ')}`;
   else if(item.source==='BBVA / Bancamía')network='BBVA Bancamía';
   else if(item.source==='Davivienda')network='Davivienda DAVIbank';
-  return {id:`directory/${item.id}`,lat:item.lat!,lon:item.lon!,tags:{name:item.name,operator:item.bank||item.source,network,'addr:street':item.address,'addr:city':item.city,'addr:state':item.department,source:item.coordinateSource||item.source,'location:precision':item.coordinatePrecision==='approximate'?'aproximada':'proporcionada por la fuente','coordinate:label':item.coordinateLabel||'', 'directions:query':[item.name,item.address,item.city,item.department,'Colombia'].filter(Boolean).join(', ')}};
+  const precision=item.coordinatePrecision==='address'?'coincidencia de dirección':item.coordinatePrecision==='poi'?'punto identificado por nombre':item.coordinatePrecision==='approximate'?'aproximada':'geocodificada';
+  return {id:`directory/${item.id}`,lat:item.lat!,lon:item.lon!,tags:{name:item.name,operator:item.bank||item.source,network,'addr:street':item.address,'addr:city':item.city,'addr:state':item.department,source:item.coordinateSource||item.source,'location:precision':precision,'coordinate:label':item.coordinateLabel||'', 'directions:query':[item.name,item.address,item.city,item.department,'Colombia'].filter(Boolean).join(', ')}};
  });
 }
 
 function photonLabel(properties:NonNullable<PhotonFeature['properties']>){return [properties.name,properties.street,properties.city,properties.district,properties.state,properties.country].filter(Boolean).filter((value,index,array)=>array.indexOf(value)===index).join(', ')}
 
 async function findPhotonPlace(query:string):Promise<Place>{
- const params=new URLSearchParams({q:`${query}, Colombia`,lang:'es',limit:'1'});
- const response=await fetch(`https://photon.komoot.io/api/?${params}`,{headers:{'Accept-Language':'es','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:3600}});
+ const params=new URLSearchParams({q:`${query}, Colombia`,limit:'1'});
+ const response=await fetch(`https://photon.komoot.io/api/?${params}`,{headers:{'Accept-Language':'en','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:3600}});
  if(!response.ok)throw new Error('El buscador gratuito de ciudades no respondió.');
  const data=await response.json() as {features?:PhotonFeature[]};
  const feature=(data.features||[]).find(item=>item.properties?.countrycode?.toUpperCase()==='CO'&&item.geometry?.coordinates?.length===2);
@@ -140,8 +141,8 @@ export async function GET(request:NextRequest){
    if(found&&resultText.includes(normalizedCity)&&!broadPlace){
     return NextResponse.json({point:{lat:Number(found.lat),lon:Number(found.lon),label:found.display_name}},{headers:{'Cache-Control':'public, max-age=2592000, stale-while-revalidate=604800'}});
    }
-   const photonParams=new URLSearchParams({q,lang:'es',limit:'1'});
-   const photonResponse=await fetch(`https://photon.komoot.io/api/?${photonParams}`,{headers:{'Accept-Language':'es','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:2592000}});
+   const photonParams=new URLSearchParams({q,limit:'1'});
+   const photonResponse=await fetch(`https://photon.komoot.io/api/?${photonParams}`,{headers:{'Accept-Language':'en','User-Agent':'FINANZA ATM locator/1.0 (https://finanzas-app-olive-six.vercel.app)'},signal:AbortSignal.timeout(9000),next:{revalidate:2592000}});
    if(!photonResponse.ok)throw new Error('El buscador de direcciones no respondió.');
    const photonData=await photonResponse.json() as {features?:PhotonFeature[]};
    const candidates=photonData.features||[];
