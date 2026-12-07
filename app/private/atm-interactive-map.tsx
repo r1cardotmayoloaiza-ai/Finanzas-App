@@ -10,7 +10,7 @@ const SOURCE='fin-atm-points';
 
 function featureCollection(points:Point[]){return {type:'FeatureCollection' as const,features:points.map(point=>({type:'Feature' as const,geometry:{type:'Point' as const,coordinates:[point.lon,point.lat]},properties:{id:point.id}}))}}
 
-export function AtmInteractiveMap({position,points,onSelect,onMapError}:{position:{lat:number;lon:number};points:Point[];onSelect:(point:Point)=>void;onMapError:(message:string)=>void}){
+export function AtmInteractiveMap({position,points,onSelect,onMapError,mapGestureMode}:{position:{lat:number;lon:number};points:Point[];onSelect:(point:Point)=>void;onMapError:(message:string)=>void;mapGestureMode:boolean}){
  const element=useRef<HTMLDivElement>(null);
  const map=useRef<MapLibreMap|null>(null);
  const api=useRef<MapApi|null>(null);
@@ -28,7 +28,7 @@ export function AtmInteractiveMap({position,points,onSelect,onMapError}:{positio
    api.current=module;
    setReady(false);
    module.setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs',import.meta.url).toString());
-   const instance=new module.Map({container:element.current,style:'https://tiles.openfreemap.org/styles/fiord',center:[position.lon,position.lat],zoom:15,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false,dragPan:true,touchZoomRotate:true,cooperativeGestures:false});
+   const instance=new module.Map({container:element.current,style:'https://tiles.openfreemap.org/styles/fiord',center:[position.lon,position.lat],zoom:15,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false,dragPan:true,touchZoomRotate:true,cooperativeGestures:true});
    instance.addControl(new module.NavigationControl({showCompass:false,visualizePitch:false}),'top-right');
    instance.addControl(new module.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),'top-right');
    instance.on('load',()=>{
@@ -58,6 +58,12 @@ export function AtmInteractiveMap({position,points,onSelect,onMapError}:{positio
   }).catch(()=>reportError.current('No se pudo iniciar el mapa en este dispositivo. Puedes abrir esta zona en Google Maps.'));
   return()=>{mounted=false;if(timeout)clearTimeout(timeout);setReady(false);map.current?.remove();map.current=null;api.current=null};
  },[position.lat,position.lon]);
+
+ useEffect(()=>{
+  if(!ready||!map.current)return;
+  if(mapGestureMode)map.current.cooperativeGestures.disable();
+  else map.current.cooperativeGestures.enable();
+ },[mapGestureMode,ready]);
 
  useEffect(()=>{
   const instance=map.current;if(!instance||!ready)return;
