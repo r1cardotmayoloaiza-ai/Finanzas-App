@@ -12,7 +12,7 @@ type Center={lat:number;lon:number};
 type Place={center:Center;bounds:[number,number,number,number];label:string};
 type DirectoryAtm={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string;bank?:string;lat?:number;lon?:number;coordinateSource?:string;coordinatePrecision?:string;coordinateLabel?:string};
 const banks=['Todos','Bancolombia','Nequi','dale!','Red Aval / ATH','Servibanca',...new Set([...SERVIBANCA_PARTICIPANTS,...RED_AVAL_BANKS,'BBVA','Banco W','Banco Mundo Mujer','Banco Santander','Citi','Nu','JFK Cooperativa Financiera'])];
-const DEFAULT_CENTER:Center={lat:5.0672,lon:-75.508};
+const DEFAULT_CENTER:Center={lat:4.5709,lon:-74.2973};
 const official=[['Bancolombia','https://www.bancolombia.com/puntos-de-atencion/buscar-en-mapa'],['DAVIbank / Davivienda','https://www.davibank.com/cajeros/lista-de-cajeros-automaticos'],['Banco de Bogotá','https://portalst.bancodebogota.com.co/s/minisitios/canales/index.html'],['BBVA','https://www.bbva.com.co/personas/servicios-digitales/cajeros.html'],['Banco de Occidente','https://www.bancodeoccidente.com.co/wps/wcm/connect/banco-de-occidente/85eb7bad-3810-4ec8-9477-8ff420e4e3fb/cajeros-banco-de-occidente.pdf?CVID=mAgxc7Z&MOD=AJPERES'],['Bancamía / red BBVA','https://www.bancamia.com.co/wp-content/uploads/2026/03/PLANTILLA-CAJEROS-BBVA.pdf'],['Western Union','https://www.westernunion.com/co/es/faq-agent-locations.html']];
 
 function directoryNetworkText(entry:DirectoryAtm){return entry.bank||(entry.source==='Servibanca'?`Servibanca ${SERVIBANCA_PARTICIPANTS.join(' ')}`:entry.source==='BBVA / Bancamía'?'BBVA Bancamía':'Davivienda DAVIbank')}
@@ -28,7 +28,7 @@ function directPointAddress(point:Point){
 }
 
 export function AtmMap(){
- const [position,setPosition]=useState<Center|null>(DEFAULT_CENTER),[points,setPoints]=useState<Point[]>([]),[directory,setDirectory]=useState<DirectoryAtm[]>([]),[selected,setSelected]=useState<Point|null>(null),[addressDetails,setAddressDetails]=useState<{id:string;address:string;nearby:boolean;loading:boolean}|null>(null),[filter,setFilter]=useState(''),[city,setCity]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos'),[origin,setOrigin]=useState('Manizales, Caldas'),[mapError,setMapError]=useState(''),[geocodingId,setGeocodingId]=useState('');
+ const [position,setPosition]=useState<Center|null>(DEFAULT_CENTER),[points,setPoints]=useState<Point[]>([]),[directory,setDirectory]=useState<DirectoryAtm[]>([]),[selected,setSelected]=useState<Point|null>(null),[addressDetails,setAddressDetails]=useState<{id:string;address:string;nearby:boolean;loading:boolean}|null>(null),[filter,setFilter]=useState(''),[city,setCity]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(''),[bank,setBank]=useState('Todos'),[origin,setOrigin]=useState('Colombia'),[mapError,setMapError]=useState(''),[geocodingId,setGeocodingId]=useState('');
  const [mapGestureMode,setMapGestureMode]=useState(false);
  const [pointLimit,setPointLimit]=useState(40);
  const lastAddressLookup=useRef(0);
@@ -39,22 +39,22 @@ export function AtmMap(){
  const [directoryLimit,setDirectoryLimit]=useState(40);
  useEffect(()=>{
   let active=true;
-  const bounds=[4.99,-75.59,5.15,-75.40];
+  setLoading(true);
+  const bounds=[-5.5,-82,13.5,-66.5];
   const params=`mode=points&bounds=${encodeURIComponent(bounds.join(','))}`;
   void (async()=>{
    try{
-    const response=await fetch(`/api/atms/search?${params}`,{signal:AbortSignal.timeout(10000)});
-    const data=await response.json() as {points?:Point[];error?:string};
-    if(!response.ok)throw new Error(data.error||'No se pudieron cargar los puntos propios.');
+    const response=await fetch(`/api/atms/search?${params}`,{cache:'no-store',signal:AbortSignal.timeout(18000)});
+    const data=await response.json() as {points?:Point[];directoryCoordinateCount?:number;error?:string};
+    if(!response.ok)throw new Error(data.error||'No se pudo cargar el mapa nacional.');
     if(!active)return;
     const localPoints=data.points||[];setPoints(localPoints);
-    if(!localPoints.length)setError('La base todavía no tiene coordenadas guardadas para esta zona. Busca otra ciudad para consultar sus directorios.');
-    const osmResponse=await fetch(`/api/atms/search?${params}&source=osm`,{signal:AbortSignal.timeout(28000)});
-    const osmData=await osmResponse.json() as {points?:Point[];error?:string};
-    if(!active)return;
-    setPoints(current=>[...new Map([...current,...(osmData.points||[])].map(point=>[point.id,point])).values()]);
-    if(!localPoints.length&&!(osmData.points||[]).length)setError(osmData.error||'No hay cajeros publicados en esta zona. Busca una ciudad para consultar el directorio nacional.');
-   }catch(problem){if(active&&!pointsRef.current.length)setError(problem instanceof Error?problem.message:'No pudimos cargar los pines iniciales. Busca una ciudad para intentarlo de nuevo.');}
+    if(!localPoints.length)setError(data.error||'El directorio nacional no tiene ubicaciones con coordenadas.');
+    else if(typeof data.directoryCoordinateCount!=='number')setError(`El servicio solo devolvió ${localPoints.length.toLocaleString('es-CO')} ubicaciones y no informó el total del directorio. Puede estar usando un catálogo desactualizado.`);
+    else if(localPoints.length<data.directoryCoordinateCount)setError(`El servicio entregó ${localPoints.length.toLocaleString('es-CO')} de ${data.directoryCoordinateCount.toLocaleString('es-CO')} ubicaciones con coordenadas.`);
+    else setError('');
+   }catch(problem){if(active&&!pointsRef.current.length)setError(problem instanceof Error?problem.message:'No pudimos cargar los cajeros de Colombia.');}
+   finally{if(active)setLoading(false)}
   })();
   return()=>{active=false};
  },[]);
