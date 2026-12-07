@@ -1,8 +1,9 @@
 "use client";
 
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
-import {LocateFixed,MapPin,ExternalLink,Landmark,Search,LoaderCircle} from 'lucide-react';
-import {AccountLogoIcon} from './bank-logo';
+import Image from 'next/image';
+import {LocateFixed,MapPin,ExternalLink,Landmark,Search,LoaderCircle,ChevronDown,ChevronUp} from 'lucide-react';
+import {AccountLogoIcon,detectBankBrand} from './bank-logo';
 import {matchesAtmNetwork,normalizeAtmText,SERVIBANCA_PARTICIPANTS,RED_AVAL_BANKS,networkForAtmEntity} from '../../lib/atm-networks.mjs';
 import {AtmInteractiveMap} from './atm-interactive-map';
 import {verifiedAtms} from '../../lib/verified-atms';
@@ -16,6 +17,39 @@ const banks=['Todos','Bancolombia','Nequi','dale!','Red Aval / ATH','Servibanca'
 const cityPresets=['Manizales','Bogotá','Medellín','Cali','Barranquilla','Cartagena','Pereira','Bucaramanga'];
 const DEFAULT_CENTER:Center={lat:4.5709,lon:-74.2973};
 const official=[['Bancolombia','https://www.bancolombia.com/puntos-de-atencion/buscar-en-mapa'],['DAVIbank / Davivienda','https://www.davibank.com/cajeros/lista-de-cajeros-automaticos'],['Banco de Bogotá','https://portalst.bancodebogota.com.co/s/minisitios/canales/index.html'],['BBVA','https://www.bbva.com.co/personas/servicios-digitales/cajeros.html'],['Banco de Occidente','https://www.bancodeoccidente.com.co/wps/wcm/connect/banco-de-occidente/85eb7bad-3810-4ec8-9477-8ff420e4e3fb/cajeros-banco-de-occidente.pdf?CVID=mAgxc7Z&MOD=AJPERES'],['Bancamía / red BBVA','https://www.bancamia.com.co/wp-content/uploads/2026/03/PLANTILLA-CAJEROS-BBVA.pdf'],['Western Union','https://www.westernunion.com/co/es/faq-agent-locations.html']];
+
+type AtmNetworkInfo={name:string;participants:string[];url:string};
+function networkInfoForPoint(point:Point):AtmNetworkInfo|null{
+ const entity=point.tags.operator||point.tags.brand||'';
+ const network=point.tags.network||'';
+ const source=point.tags.source||'';
+ const identity=normalizeAtmText(`${entity} ${network} ${source}`);
+ const knownNetwork=networkForAtmEntity(entity);
+ if(identity.includes('servibanca')||knownNetwork==='Servibanca')return{name:'Red Servibanca',participants:SERVIBANCA_PARTICIPANTS,url:'https://www.servibanca.com.co/entidades-participantes/quienes-son'};
+ if(identity.includes('red aval')||identity.includes('ath')||knownNetwork==='Red Aval / ATH')return{name:'Red Aval / ATH',participants:RED_AVAL_BANKS,url:'https://www.grupoaval.com/BuscadordePuntosAval/'};
+ if(identity.includes('bancolombia'))return{name:'Red Bancolombia',participants:['Bancolombia','Nequi'],url:'https://www.nequi.com.co/personas/usa-tu-plata/canales-nequi'};
+ if(identity.includes('bbva')||identity.includes('bancamia'))return{name:'Red BBVA / Bancamía',participants:['BBVA','Bancamía'],url:'https://www.bbva.com.co/personas/servicios-digitales/cajeros.html'};
+ return null;
+}
+
+function NetworkEntityChip({name}:{name:string}){
+ const brand=detectBankBrand(name);
+ return <span className="fin-atm-network-entity"><span className="fin-atm-network-logo">{brand?<Image src={`/bank-logos/${brand}.png`} alt="" width={24} height={24} sizes="24px"/>:<Landmark size={15}/>}</span><span>{name}</span></span>;
+}
+
+function AtmNetworkParticipants({point}:{point:Point}){
+ const [expanded,setExpanded]=useState(false);
+ const info=networkInfoForPoint(point);
+ if(!info)return null;
+ const visible=expanded?info.participants:info.participants.slice(0,6);
+ return <section className="fin-atm-network-participants" aria-label={`Entidades participantes de ${info.name}`}>
+  <div className="fin-atm-network-heading"><strong>Entidades de {info.name}</strong><span>{info.participants.length}</span></div>
+  <div className="fin-atm-network-entities">{visible.map(name=><NetworkEntityChip key={name} name={name}/>)}</div>
+  {info.participants.length>6&&<button type="button" className="fin-atm-network-toggle" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>{expanded?'Ver menos':'Ver todas las entidades'} {expanded?<ChevronUp size={15}/>:<ChevronDown size={15}/>}</button>}
+  <p>Los retiros, límites y tarifas dependen de tu entidad y producto. Confírmalos en pantalla antes de aceptar.</p>
+  <a href={info.url} target="_blank" rel="noopener noreferrer">Consultar fuente oficial <ExternalLink size={13}/></a>
+ </section>;
+}
 
 function directoryNetworkText(entry:DirectoryAtm){return entry.bank||(entry.source==='Servibanca'?`Servibanca ${SERVIBANCA_PARTICIPANTS.join(' ')}`:entry.source==='BBVA / Bancamía'?'BBVA Bancamía':'Davivienda DAVIbank')}
 function pointFromDirectory(entry:DirectoryAtm,lat:number,lon:number,label=''):Point{
@@ -287,7 +321,7 @@ export function AtmMap(){
    {error&&<div className="fin-atm-error" role="alert"><p>{error}</p>{!position&&city.trim()&&<a target="_blank" rel="noopener noreferrer" href={externalSearchUrl}>Buscar esta zona en Google Maps <ExternalLink size={16}/></a>}</div>}
    {position&&<><div className="fin-atm-map-toolbar"><span className="fin-atm-map-count">{shown.length.toLocaleString('es-CO')} {shown.length===1?'cajero':'cajeros'} cargados</span><button className="fin-atm-map-gesture-toggle" type="button" aria-pressed={mapGestureMode} onClick={()=>setMapGestureMode(value=>!value)}>{mapGestureMode?'Deslizar página':'Mover mapa'}</button></div><div className="fin-atm-map-stage" ref={mapStageRef}><AtmInteractiveMap position={position} points={shown} onSelect={selectPoint} onMapError={setMapError} mapGestureMode={mapGestureMode}/>
     {mapError&&<div className="fin-atm-map-error" role="alert"><strong>El mapa no pudo cargar las calles.</strong><span>Puedes abrir esta zona en Google Maps mientras lo volvemos a intentar.</span><a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/cajeros+autom%C3%A1ticos+${encodeURIComponent(origin||`${position.lat},${position.lon}`)}/@${position.lat},${position.lon},14z`}>Abrir zona en Google Maps <ExternalLink size={16}/></a></div>}
-    {selected&&<div className="fin-atm-selected" role="dialog" aria-label="Detalle del cajero"><button type="button" className="fin-atm-selected-close" aria-label="Cerrar detalle" onClick={()=>setSelected(null)}>×</button><div className="fin-atm-selected-heading"><AccountLogoIcon name={selected.tags.operator||selected.tags.brand||selected.tags.name||'Cajero'} className="fin-atm-selected-icon" fallback={<Landmark size={20}/>} /><h3>{selected.tags.name||selected.tags.operator||selected.tags.brand||'Cajero automático'}</h3></div><p>{addressDetails?.id===selected.id?(addressDetails.address|| (addressDetails.loading?'Buscando dirección…':'Dirección cercana no disponible')):directPointAddress(selected)||'Dirección no registrada en el mapa'} · {distance(selected).toFixed(1)} km {origin?`desde ${origin}`:''}</p>{addressDetails?.id===selected.id&&addressDetails.nearby&&addressDetails.address&&<p className="fin-atm-note">Dirección cercana estimada; confirma el punto antes de desplazarte.</p>}<p>Entidad: {selected.tags.operator||selected.tags.brand||'No informada'}</p>{selected.tags['location:precision']==='aproximada'?<p>Pin aproximado a partir de la dirección del directorio. Confirma el punto en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='geocodificada'?<p>Ubicación obtenida al geocodificar la dirección del directorio. Confirma el punto en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='coincidencia de dirección'?<p>Coincidencia de dirección. Confirma el sitio en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='punto identificado por nombre'?<p>Punto identificado por nombre y ciudad; puede no señalar la entrada exacta. Confirma la ubicación en Google Maps.</p>:<p>Horario: {selected.tags.opening_hours||'No informado'} · Accesibilidad: {selected.tags.wheelchair==='yes'?'Indicada como accesible':selected.tags.wheelchair==='no'?'Indicada como no accesible':'Sin información'}</p>}<a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selected.tags['directions:query']||`${selected.lat},${selected.lon}`)}`}>Cómo llegar con Google Maps <ExternalLink size={16}/></a></div>}
+    {selected&&<div className="fin-atm-selected" role="dialog" aria-label="Detalle del cajero"><button type="button" className="fin-atm-selected-close" aria-label="Cerrar detalle" onClick={()=>setSelected(null)}>×</button><div className="fin-atm-selected-heading"><AccountLogoIcon name={selected.tags.operator||selected.tags.brand||selected.tags.name||'Cajero'} className="fin-atm-selected-icon" fallback={<Landmark size={20}/>} /><h3>{selected.tags.name||selected.tags.operator||selected.tags.brand||'Cajero automático'}</h3></div><p>{addressDetails?.id===selected.id?(addressDetails.address|| (addressDetails.loading?'Buscando dirección…':'Dirección cercana no disponible')):directPointAddress(selected)||'Dirección no registrada en el mapa'} · {distance(selected).toFixed(1)} km {origin?`desde ${origin}`:''}</p>{addressDetails?.id===selected.id&&addressDetails.nearby&&addressDetails.address&&<p className="fin-atm-note">Dirección cercana estimada; confirma el punto antes de desplazarte.</p>}<p>Entidad: {selected.tags.operator||selected.tags.brand||'No informada'}</p><AtmNetworkParticipants key={selected.id} point={selected}/>{selected.tags['location:precision']==='aproximada'?<p>Pin aproximado a partir de la dirección del directorio. Confirma el punto en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='geocodificada'?<p>Ubicación obtenida al geocodificar la dirección del directorio. Confirma el punto en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='coincidencia de dirección'?<p>Coincidencia de dirección. Confirma el sitio en Google Maps antes de desplazarte.</p>:selected.tags['location:precision']==='punto identificado por nombre'?<p>Punto identificado por nombre y ciudad; puede no señalar la entrada exacta. Confirma la ubicación en Google Maps.</p>:<p>Horario: {selected.tags.opening_hours||'No informado'} · Accesibilidad: {selected.tags.wheelchair==='yes'?'Indicada como accesible':selected.tags.wheelchair==='no'?'Indicada como no accesible':'Sin información'}</p>}<a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selected.tags['directions:query']||`${selected.lat},${selected.lon}`)}`}>Cómo llegar con Google Maps <ExternalLink size={16}/></a></div>}
    </div></>}
    <p className="fin-atm-note fin-atm-map-caption">Las direcciones pueden variar según la información disponible. Confirma el destino antes de desplazarte.</p>
   </div>

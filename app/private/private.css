@@ -848,3 +848,16 @@
 
 .fin-atm-bank-section{margin-top:14px;border-top:1px solid #334967;padding-top:14px}.fin-atm-bank-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#dceaff;font-size:14px}.fin-atm-bank-heading span{color:#7fe1cf;font-size:12px;font-weight:650}.fin-atm-bank-section .fin-atm-search{margin-top:10px}.fin-atm-map-caption{margin-top:20px!important;line-height:1.6}
 .fin-atm-map-stage .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-inner{display:none!important}.fin-atm-map-stage .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner{display:block!important}.fin-atm-map-stage .maplibregl-ctrl-attrib-button{width:32px!important;height:32px!important;right:0!important;top:0!important;background-color:#101d34!important;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='%23f4f8ff' stroke-width='2'/%3E%3Cpath d='M12 10v7M12 7h.01' fill='none' stroke='%23f4f8ff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")!important;background-position:center!important;background-size:20px 20px!important;background-repeat:no-repeat!important;border:1px solid #526988!important;border-radius:50%!important;filter:none!important;opacity:1!important}.fin-atm-map-stage .maplibregl-ctrl-attrib-button:focus{box-shadow:0 0 0 2px #19c6a8!important;outline:none!important}
+.fin-atm-map-stage .fin-atm-selected{max-height:calc(100% - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.fin-atm-network-participants{margin:14px 0;padding:12px;border:1px solid #334967;border-radius:13px;background:#172943aa}
+.fin-atm-network-heading{display:flex;align-items:center;gap:8px;margin-bottom:9px;color:#f3f7ff;font-size:13px}
+.fin-atm-network-heading span{margin-left:auto;color:#9fb4d1;font-size:12px;font-weight:650}
+.fin-atm-network-entities{display:flex;flex-wrap:wrap;gap:7px}
+.fin-atm-network-entity{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-height:34px;padding:4px 9px 4px 5px;border:1px solid #405675;border-radius:999px;background:#101d34;color:#e7efff;font-size:11px;font-weight:650;line-height:1.25}
+.fin-atm-network-entity>span:last-child{overflow-wrap:anywhere}
+.fin-atm-network-logo{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;overflow:hidden;border-radius:50%;background:#fff;color:#17304e}
+.fin-atm-network-logo img{width:100%;height:100%;object-fit:contain}
+.fin-atm-network-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin-top:8px;padding:7px 10px;border:1px solid #405675;border-radius:10px;background:#172943;color:#b9ccff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.fin-atm-network-toggle:hover,.fin-atm-network-toggle:focus-visible{border-color:#19c6a8;color:#e0fff8;outline:none}
+.fin-atm-network-participants>p{margin:9px 0 4px;color:#b4c3d8;font-size:11px;line-height:1.45}
+.fin-atm-network-participants>a{display:inline-flex;align-items:center;gap:5px;color:#a9c5ff;font-size:11px;font-weight:700;text-underline-offset:3px}

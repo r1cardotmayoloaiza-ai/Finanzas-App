@@ -35,3 +35,11 @@
 - Ejecutar `node scripts/geocode-atm-directory.mjs`. Los resultados se guardan en el JSON de datos del repositorio; el caché de la pasada queda en la carpeta temporal del sistema.
 - Para repetir búsquedas que previamente no encontraron una coincidencia y probar hasta 20 candidatos locales: `FINANZA_RETRY_NULLS=1 node scripts/geocode-atm-directory.mjs` (en PowerShell: `$env:FINANZA_RETRY_NULLS='1'; node scripts/geocode-atm-directory.mjs`).
 - Las coincidencias aproximadas o por POI deben mostrarse como tales. Direcciones sin resultado confiable permanecen en el directorio y no reciben pin inventado.
+
+## Entidades participantes en la ficha del cajero
+
+- Cuando los datos permiten identificar la red, la ficha del pin muestra los isotipos y nombres de sus entidades participantes. La lista completa de Servibanca se despliega bajo demanda; las redes con listas cortas aparecen completas.
+- Las listas indican participación o acceso a canales según la fuente oficial, no garantizan que una tarjeta/producto específico permita retirar en cada punto ni que la transacción sea gratuita.
+- Antes de confirmar un retiro, la persona debe revisar la tarifa y el límite que muestra el cajero y consultar las condiciones de su entidad emisora.
+- Bancolombia Conecta no se presenta como red de cajeros: es una plataforma de integración de servicios financieros para empresas. No se infiere de ello que una ubicación acepte retiros de una entidad.
+- Fuentes consultadas: [entidades participantes de Servibanca](https://www.servibanca.com.co/entidades-participantes/quienes-son), [preguntas frecuentes y tarifas de Servibanca](https://www.servibanca.com.co/preguntas-frecuentes), [buscador de puntos Grupo Aval](https://www.grupoaval.com/BuscadordePuntosAval/), [canales Nequi](https://www.nequi.com.co/personas/usa-tu-plata/canales-nequi) y [Bancolombia Conecta](https://www.bancolombia.com/negocios/canales/conecta).
