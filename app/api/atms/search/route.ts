@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import atmDirectory from '../../../../data/atm-directory.json';
-import {normalizeAtmText} from '../../../../lib/atm-networks.mjs';
+import {normalizeAtmText,SERVIBANCA_PARTICIPANTS} from '../../../../lib/atm-networks.mjs';
 import {createSupabaseServer} from '../../../../lib/supabase/server';
 
 export const dynamic='force-dynamic';
@@ -9,7 +9,7 @@ export const maxDuration=30;
 type Center={lat:number;lon:number};
 type Place={center:Center;bounds:[number,number,number,number];label:string};
 type OsmItem={type:string;id:number;lat?:number;lon?:number;center?:Center;tags?:Record<string,string>};
-type DirectoryEntry={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string};
+type DirectoryEntry={id:string;name:string;city:string;department:string;address:string;code:string;source:string;sourceAsOf:string;sourceUrl:string;bank?:string;lat?:number;lon?:number;coordinateSource?:string;coordinatePrecision?:string;coordinateLabel?:string};
 const directory=atmDirectory as DirectoryEntry[];
 const atmPointsCache=new Map<string,{expires:number;value:{points:ReturnType<typeof asPoints>;error:string}}>();
 const atmPointsInFlight=new Map<string,Promise<{points:ReturnType<typeof asPoints>;error:string}>>();
@@ -26,6 +26,17 @@ function directoryCityMatches(recordCity:string,query:string){
 
 function asPoints(items:OsmItem[]){
  return items.map(item=>({id:`${item.type}/${item.id}`,lat:item.lat??item.center?.lat,lon:item.lon??item.center?.lon,tags:item.tags||{}})).filter(item=>typeof item.lat==='number'&&Number.isFinite(item.lat)&&typeof item.lon==='number'&&Number.isFinite(item.lon));
+}
+
+function directoryPoints(bounds:Place['bounds']){
+ const [south,west,north,east]=bounds;
+ return directory.filter(item=>typeof item.lat==='number'&&typeof item.lon==='number'&&item.lat>=south&&item.lat<=north&&item.lon>=west&&item.lon<=east).map(item=>{
+  let network='';
+  if(item.source==='Servibanca')network=`Servibanca ${SERVIBANCA_PARTICIPANTS.join(' ')}`;
+  else if(item.source==='BBVA / Bancamía')network='BBVA Bancamía';
+  else if(item.source==='Davivienda')network='Davivienda DAVIbank';
+  return {id:`directory/${item.id}`,lat:item.lat!,lon:item.lon!,tags:{name:item.name,operator:item.bank||item.source,network,'addr:street':item.address,'addr:city':item.city,'addr:state':item.department,source:item.coordinateSource||item.source,'location:precision':item.coordinatePrecision==='approximate'?'aproximada':'proporcionada por la fuente','coordinate:label':item.coordinateLabel||'', 'directions:query':[item.name,item.address,item.city,item.department,'Colombia'].filter(Boolean).join(', ')}};
+ });
 }
 
 function getValue(item:Record<string,unknown>,paths:string[]):unknown{
@@ -220,6 +231,8 @@ export async function GET(request:NextRequest){
   const raw=request.nextUrl.searchParams.get('bounds')?.split(',').map(Number)||[];
   if(raw.length!==4||!raw.every(Number.isFinite))return NextResponse.json({error:'La zona de búsqueda no es válida.'},{status:400});
   try{
+   const localPoints=directoryPoints(raw as Place['bounds']);
+   if(localPoints.length)return NextResponse.json({points:localPoints,error:''},{headers:{'Cache-Control':'private, no-store'}});
    const result=await findAtms(raw as Place['bounds']);
    return NextResponse.json(result,{headers:{'Cache-Control':'private, no-store'}});
   }catch{

@@ -62,6 +62,11 @@ export function AtmInteractiveMap({position,points,onSelect,onMapError}:{positio
    marker.addEventListener('click',()=>select.current(point));
    markers.current.push(new maplibre.Marker({element:marker,anchor:'bottom'}).setLngLat([point.lon,point.lat]).addTo(instance));
   });
+  if(points.length){
+   const bounds=new maplibre.LngLatBounds();
+   points.forEach(point=>bounds.extend([point.lon,point.lat]));
+   instance.fitBounds(bounds,{padding:{top:64,right:56,bottom:64,left:56},maxZoom:14,duration:500});
+  }
  },[points,position,ready]);
 
  return <div ref={element} className="fin-atm-map" aria-label="Mapa interactivo de cajeros"/>;
