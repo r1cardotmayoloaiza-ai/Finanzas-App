@@ -1,20 +1,23 @@
 "use client";
 
 import {useEffect,useRef,useState} from 'react';
-import type {Map as MapLibreMap} from 'maplibre-gl';
+import type {Map as MapLibreMap,GeoJSONSource} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 type Point={id:string;lat:number;lon:number;tags:Record<string,string>};
 type MapApi=typeof import('maplibre-gl');
+const SOURCE='fin-atm-points';
+
+function featureCollection(points:Point[]){return {type:'FeatureCollection' as const,features:points.map(point=>({type:'Feature' as const,geometry:{type:'Point' as const,coordinates:[point.lon,point.lat]},properties:{id:point.id}}))}}
 
 export function AtmInteractiveMap({position,points,onSelect,onMapError}:{position:{lat:number;lon:number};points:Point[];onSelect:(point:Point)=>void;onMapError:(message:string)=>void}){
  const element=useRef<HTMLDivElement>(null);
  const map=useRef<MapLibreMap|null>(null);
  const api=useRef<MapApi|null>(null);
- const markers=useRef<InstanceType<MapApi['Marker']>[]>([]);
  const [ready,setReady]=useState(false);
  const select=useRef(onSelect);
  const reportError=useRef(onMapError);
+ const pointsRef=useRef(points);pointsRef.current=points;
  useEffect(()=>{select.current=onSelect},[onSelect]);
  useEffect(()=>{reportError.current=onMapError},[onMapError]);
 
@@ -25,50 +28,46 @@ export function AtmInteractiveMap({position,points,onSelect,onMapError}:{positio
    api.current=module;
    setReady(false);
    module.setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs',import.meta.url).toString());
-   const instance=new module.Map({
-    container:element.current,
-    style:'https://tiles.openfreemap.org/styles/fiord',
-    center:[position.lon,position.lat],
-    zoom:15,
-    attributionControl:{compact:true},
-    dragRotate:false,
-    pitchWithRotate:false,
-    touchPitch:false,
-    dragPan:true,
-    touchZoomRotate:true,
-    cooperativeGestures:false,
-   });
+   const instance=new module.Map({container:element.current,style:'https://tiles.openfreemap.org/styles/fiord',center:[position.lon,position.lat],zoom:15,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false,dragPan:true,touchZoomRotate:true,cooperativeGestures:false});
    instance.addControl(new module.NavigationControl({showCompass:false,visualizePitch:false}),'top-right');
    instance.addControl(new module.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true}),'top-right');
-   instance.on('load',()=>{loaded=true;if(timeout)clearTimeout(timeout);instance.resize();setReady(true);reportError.current('')});
+   instance.on('load',()=>{
+    loaded=true;if(timeout)clearTimeout(timeout);instance.resize();
+    instance.addSource(SOURCE,{type:'geojson',data:featureCollection(pointsRef.current),cluster:true,clusterMaxZoom:13,clusterRadius:48});
+    instance.addLayer({id:'fin-atm-clusters',type:'circle',source:SOURCE,filter:['has','point_count'],paint:{'circle-color':['step',['get','point_count'],'#16c6a6',20,'#1789dd',100,'#2464e8'],'circle-radius':['step',['get','point_count'],20,20,25,100,31],'circle-stroke-color':'#d9fff7','circle-stroke-width':2,'circle-opacity':0.96}});
+    instance.addLayer({id:'fin-atm-cluster-count',type:'symbol',source:SOURCE,filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-size':13},paint:{'text-color':'#ffffff'}});
+    instance.addLayer({id:'fin-atm-point',type:'circle',source:SOURCE,filter:['!', ['has','point_count']],paint:{'circle-color':'#11c9ad','circle-radius':9,'circle-stroke-color':'#f4fffd','circle-stroke-width':2,'circle-opacity':0.98}});
+    instance.on('click','fin-atm-clusters',event=>{
+     const feature=event.features?.[0];if(!feature)return;
+     const clusterId=feature.properties?.cluster_id;const coordinates=(feature.geometry as GeoJSON.Point).coordinates as [number,number];
+     const source=instance.getSource(SOURCE) as GeoJSONSource|undefined;if(clusterId===undefined||!source?.getClusterExpansionZoom)return;
+     void source.getClusterExpansionZoom(Number(clusterId)).then(zoom=>instance.easeTo({center:coordinates,zoom,duration:420})).catch(()=>{});
+    });
+    instance.on('click','fin-atm-point',event=>{
+     const id=String(event.features?.[0]?.properties?.id||'');const point=pointsRef.current.find(item=>item.id===id);if(point)select.current(point);
+    });
+    for(const layer of ['fin-atm-clusters','fin-atm-point']){
+     instance.on('mouseenter',layer,()=>{instance.getCanvas().style.cursor='pointer'});
+     instance.on('mouseleave',layer,()=>{instance.getCanvas().style.cursor=''});
+    }
+    map.current=instance;setReady(true);reportError.current('');
+   });
    instance.on('error',event=>{if(!loaded&&event.error)reportError.current('No cargaron los datos del mapa. Comprueba la conexión e inténtalo otra vez.')});
    map.current=instance;
    timeout=setTimeout(()=>{if(!loaded)reportError.current('El mapa está tardando demasiado en cargar. Puedes abrir esta zona en Google Maps.')},18000);
   }).catch(()=>reportError.current('No se pudo iniciar el mapa en este dispositivo. Puedes abrir esta zona en Google Maps.'));
-  return()=>{mounted=false;if(timeout)clearTimeout(timeout);setReady(false);markers.current.forEach(marker=>marker.remove());markers.current=[];map.current?.remove();map.current=null;api.current=null};
+  return()=>{mounted=false;if(timeout)clearTimeout(timeout);setReady(false);map.current?.remove();map.current=null;api.current=null};
  },[position.lat,position.lon]);
 
  useEffect(()=>{
-  const instance=map.current;
-  if(!instance||!api.current||!ready)return;
-  const maplibre=api.current;
-  markers.current.forEach(marker=>marker.remove());
-  markers.current=[];
-  points.forEach(point=>{
-   const marker=document.createElement('button');
-   marker.type='button';
-   marker.className='fin-atm-map-marker';
-   marker.setAttribute('aria-label',`Ver ${point.tags.name||point.tags.operator||point.tags.brand||'cajero automático'}`);
-   marker.title=point.tags.name||point.tags.operator||point.tags.brand||'Cajero automático';
-   marker.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="3" width="15" height="18" rx="2.5"/><path d="M8 7h8v5H8zM8 16h3m2 0h3"/></svg>';
-   marker.addEventListener('click',()=>select.current(point));
-   markers.current.push(new maplibre.Marker({element:marker,anchor:'bottom'}).setLngLat([point.lon,point.lat]).addTo(instance));
-  });
+  const instance=map.current;if(!instance||!ready)return;
+  const source=instance.getSource(SOURCE) as GeoJSONSource|undefined;if(!source)return;
+  source.setData(featureCollection(points));
   if(points.length){
-   const currentBounds=instance.getBounds();
-   const allVisible=points.every(point=>currentBounds.contains([point.lon,point.lat]));
+   const currentBounds=instance.getBounds();const allVisible=points.every(point=>currentBounds.contains([point.lon,point.lat]));
    if(!allVisible){
-    const bounds=new maplibre.LngLatBounds();
+    const MapLibre=api.current;if(!MapLibre)return;
+    const bounds=new MapLibre.LngLatBounds();
     points.forEach(point=>bounds.extend([point.lon,point.lat]));
     instance.fitBounds(bounds,{padding:{top:64,right:56,bottom:64,left:56},maxZoom:14,duration:500});
    }
