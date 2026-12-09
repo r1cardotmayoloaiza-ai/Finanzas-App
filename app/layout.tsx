@@ -16,9 +16,10 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
+      { url: "/icon-192.png?v=2", type: "image/png", sizes: "192x192" },
       { url: "/favicon-white.svg", type: "image/svg+xml" },
     ],
-    apple: "/icon-192.png",
+    apple: "/icon-192.png?v=2",
   },
   appleWebApp: {
     capable: true,

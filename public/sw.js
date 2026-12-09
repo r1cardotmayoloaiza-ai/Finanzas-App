@@ -11,7 +11,10 @@ self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* Use a generic notice. */ }
   const body = typeof data.body === "string" && data.body.length <= 160 ? data.body : "Tienes un recordatorio de pago en FINANZA.";
-  event.waitUntil(self.registration.showNotification("FINANZA", { body, icon: "/icon-192.png", badge: "/notification-badge.svg", data: { path: "/private" } }));
+  const title = typeof data.title === "string" && data.title.trim() ? data.title.trim().slice(0, 80) : "FINANZA";
+  const icon = new URL("/icon-192.png?v=2", self.location.origin).href;
+  const badge = new URL("/notification-badge.svg?v=2", self.location.origin).href;
+  event.waitUntil(self.registration.showNotification(title, { body, icon, badge, data: { path: "/private" } }));
 });
 
 self.addEventListener("notificationclick", (event) => {
