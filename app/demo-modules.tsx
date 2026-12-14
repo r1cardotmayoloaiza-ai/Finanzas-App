@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight, LayoutDashboard, WalletCards, CalendarDays, 
 
 export const sections = [
   {title:"Inicio", icon:LayoutDashboard, items:["Inicio"]},
+  {title:"Asistente financiero", icon:Bot, items:["Asistente"]},
   {title:"Mi dinero", icon:WalletCards, items:["Mi dinero","Movimientos","Cuentas","Clientes y proveedores","Ingresos","Gastos","Transferencias"]},
   {title:"Organización financiera", icon:Target, items:["Organización financiera","Presupuestos","Cuentas por cobrar","Cuentas por pagar","Recordatorios"]},
   {title:"Deudas y préstamos", icon:Landmark, items:["Deudas"]},
@@ -14,7 +15,6 @@ export const sections = [
   {title:"Mi crecimiento", icon:TrendingUp, items:["Mi crecimiento","Ahorros","Metas de ventas","Mi patrimonio","Mi futuro financiero"]},
   {title:"Calendario", icon:CalendarDays, items:["Calendario"]},
   {title:"Cajeros", icon:MapPin, items:["Cajeros"]},
-  {title:"Asistente financiero", icon:Bot, items:["Asistente"]},
   {title:"Mi cuenta", icon:UserRound, items:["Mi cuenta","Mi perfil","Configuración","Suscripción","Referidos","Solicitar mejoras","Ayuda y soporte"]}
 ];
 export const existingModules = ["Inicio","Movimientos","Cuentas","Presupuestos","Deudas","Ahorros","Informes","Calendario","Asistente","Configuración"];
@@ -22,7 +22,7 @@ export const sectionFor = (active:string) => sections.find(section => section.it
 const displayName = (name:string) => ({"Mi dinero":"Resumen","Organización financiera":"Resumen","Mi crecimiento":"Resumen","Mi cuenta":"Resumen","Clientes y proveedores":"Contactos","Ahorros":"Sueños y metas","Deudas":"Deudas y préstamos","Recordatorios":"Compromisos"} as Record<string,string>)[name] || name;
 export function DemoNavigation({active,onNavigate,privateMode=false}:{active:string;onNavigate:(name:string)=>void;privateMode?:boolean}) {
   const selected=sectionFor(active)?.title;
-  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.filter(section=>privateMode||section.title!=="Cajeros").map(({title,icon:Icon,items})=><button type="button" title={title} data-tour-nav={title} key={title} className={selected===title?"selected":""} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(title==="Mi dinero"?"Movimientos":title==="Organización financiera"?(privateMode?"Presupuestos":"Cuentas por cobrar"):(privateMode&&title==="Mi crecimiento")?"Ahorros":items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
+  return <nav className="f23-nav" aria-label="Módulos de FINANZA">{sections.filter(section=>privateMode||section.title!=="Cajeros").map(({title,icon:Icon,items})=><button type="button" title={title} data-tour-nav={title} key={title} className={`${selected===title?"selected":""} ${title==="Asistente financiero"?"is-assistant-entry":""}`} aria-current={selected===title?"page":undefined} onClick={()=>onNavigate(title==="Mi dinero"?"Movimientos":title==="Organización financiera"?(privateMode?"Presupuestos":"Cuentas por cobrar"):(privateMode&&title==="Mi crecimiento")?"Ahorros":items[0])}><Icon size={20}/><span>{title}</span></button>)}</nav>;
 }
 export function SectionNavigation({active,onNavigate,priorities=[],profile,privateMode=false}:{active:string;onNavigate:(name:string)=>void;priorities?:string[];profile?:string;privateMode?:boolean}) {
   const section=sectionFor(active); if(!section || section.items.length<2)return null;
