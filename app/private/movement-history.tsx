@@ -5,7 +5,7 @@ import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from 'react
 import {ArrowDownLeft, ArrowUpRight, RotateCcw, Search, SlidersHorizontal, Trash2} from 'lucide-react';
 import {appConfig} from '../../lib/config';
 
-type Movement={id:string;kind:string;description:string;occurred_on:string;reverses_id:string|null};
+type Movement={id:string;kind:string;description:string;occurred_on:string;created_at:string;reverses_id:string|null};
 type Entry={id:string;operation_id?:string;account_id:string;amount_cop:number};
 type ReceiptLine={position:number;description:string;quantity:number;amount_cop:number};
 type Option={id:string;name:string};
@@ -62,7 +62,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
    nextRows=(result.data||[]).slice(0,pageSize) as Movement[];
    hasMore=(result.data||[]).length>pageSize;
   }else{
-   let q=db.from('operations').select('id,kind,description,occurred_on,reverses_id,entries!inner(amount_cop)').eq('workspace_id',wid).neq('entries.amount_cop',0).order('occurred_on',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize);
+   let q=db.from('operations').select('id,kind,description,occurred_on,created_at,reverses_id,entries!inner(amount_cop)').eq('workspace_id',wid).neq('entries.amount_cop',0).order('occurred_on',{ascending:false}).order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize);
    if(kind)q=q.eq('kind',kind);if(start)q=q.gte('occurred_on',start);if(end)q=q.lte('occurred_on',end);
    if(search)q=q.ilike('description',`%${search.replace(/[\\%_]/g,'\\$&')}%`);
    const result=await q;if(version!==request.current)return;
@@ -195,7 +195,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
        </tr>
        {selected===row.id&&<tr className="fin-table-detail-row"><td colSpan={5}>
         {entries===null?<small>Cargando detalle…</small>:<div className="fin-detail-pills">
-         {receiptLines.length>0&&<div className="fin-receipt-detail"><strong>Productos de la factura</strong><div>{receiptLines.map(line=><span key={line.position}><span>{line.description}{line.quantity>1?` · ${line.quantity} un.`:''}</span><b className="fin-money">{money.format(Number(line.amount_cop))}</b></span>)}</div><footer><span>Total desglosado</span><b className="fin-money">{money.format(receiptLines.reduce((sum,line)=>sum+Number(line.amount_cop),0))}</b></footer></div>}
+         {receiptLines.length>0&&<div className="fin-receipt-detail"><strong>Productos de la factura</strong><div className="fin-receipt-list">{receiptLines.map(line=><div className="fin-receipt-item" key={line.position}><span>{line.description}{line.quantity>1?` · ${line.quantity} un.`:''}</span><b className="fin-money">{money.format(Number(line.amount_cop))}</b></div>)}</div><footer><span>Total desglosado</span><b className="fin-money">{money.format(receiptLines.reduce((sum,line)=>sum+Number(line.amount_cop),0))}</b></footer></div>}
          {['transfer','card_payment'].includes(row.kind)&&entries.map(entry=><span key={entry.id}>{names[entry.account_id]||'Cuenta'}: <b className="fin-money">{money.format(Number(entry.amount_cop))}</b></span>)}
          {related&&<span>{row.reverses_id?'Operación original':'Revertida por'}: <b>{related.description} · {displayDate(related.occurred_on)}</b></span>}
         </div>}

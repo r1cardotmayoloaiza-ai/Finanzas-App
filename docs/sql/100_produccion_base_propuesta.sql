@@ -365,7 +365,7 @@ set search_path=pg_catalog,finanza_core,pg_temp as $$
   and (p_account is null or exists(select 1 from finanza_core.entries e where e.operation_id=o.id and e.workspace_id=o.workspace_id and e.owner_id=o.owner_id and e.account_id=p_account))
   and ((p_category is null and p_contact is null) or exists(select 1 from finanza_core.operation_details d where d.operation_id=coalesce(o.reverses_id,o.id) and d.workspace_id=o.workspace_id and d.owner_id=o.owner_id and (p_category is null or d.category_id=p_category) and (p_contact is null or d.contact_id=p_contact)))
   and (p_status is null or (p_status='reversal' and o.kind='reversal') or (p_status='reversed' and o.kind<>'reversal' and exists(select 1 from finanza_core.operations r where r.workspace_id=o.workspace_id and r.owner_id=o.owner_id and r.reverses_id=o.id)) or (p_status='active' and o.kind<>'reversal' and not exists(select 1 from finanza_core.operations r where r.workspace_id=o.workspace_id and r.owner_id=o.owner_id and r.reverses_id=o.id)))
- order by o.occurred_on desc,o.id desc limit least(greatest(coalesce(p_limit,21),1),101) offset greatest(coalesce(p_offset,0),0)
+ order by o.occurred_on desc,o.created_at desc,o.id desc limit least(greatest(coalesce(p_limit,21),1),101) offset greatest(coalesce(p_offset,0),0)
 $$;
 revoke all on function finanza_core.search_movements(uuid,text,date,date,text,uuid,uuid,uuid,text,integer,integer) from public,anon,authenticated;
 grant execute on function finanza_core.search_movements(uuid,text,date,date,text,uuid,uuid,uuid,text,integer,integer) to authenticated;
