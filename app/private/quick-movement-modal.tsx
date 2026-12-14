@@ -37,6 +37,7 @@ type EntryMode = "manual" | "photo" | "audio";
 type MovementKind = "expense" | "income";
 type ModalStep = "amount" | "account";
 type DetectedItem = {kind:MovementKind;amount:number|null;description:string;date:string;categoryName:string|null;notes:string};
+type ReceiptLineItem = {description:string;quantity:number;amount:number};
 
 type SpeechRecognitionLike = {
   lang: string;
@@ -167,6 +168,7 @@ export function QuickMovementModal({
   const [categories, setCategories] = useState<Category[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [detailsAvailable, setDetailsAvailable] = useState(false);
+  const [itemizedAvailable, setItemizedAvailable] = useState(false);
   const [loadingMeta, setLoadingMeta] = useState(false);
   const [metadataError, setMetadataError] = useState(false);
 
@@ -191,6 +193,7 @@ export function QuickMovementModal({
   const [showConsent, setShowConsent] = useState(true);
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [pendingItems, setPendingItems] = useState<DetectedItem[]>([]);
+  const [receiptItems, setReceiptItems] = useState<ReceiptLineItem[]>([]);
   const [savedCount, setSavedCount] = useState(0);
   const [aiStatus, setAiStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState("");
@@ -237,10 +240,11 @@ export function QuickMovementModal({
         return;
       }
       setWorkspace(wid);
-      const [ca, co, det] = await Promise.all([
+      const [ca, co, det, lineItems] = await Promise.all([
         db.from("categories").select("id,name,kind").eq("workspace_id", wid).order("name").limit(300),
         db.from("contacts").select("id,name").eq("workspace_id", wid).eq("archived", false).order("name").limit(300),
         db.from("operation_details").select("operation_id").limit(0),
+        db.from("operation_line_items").select("operation_id").limit(0),
       ]);
       const accountRows: { id: string; name: string; kind: string }[] = [];
       const entryRows: { account_id: string; amount_cop: number }[] = [];
@@ -269,6 +273,7 @@ export function QuickMovementModal({
       setCategories((ca.data || []) as Category[]);
       setContacts((co.data || []) as Contact[]);
       setDetailsAvailable(!ca.error && !co.error && !det.error);
+      setItemizedAvailable(!lineItems.error);
     } catch {
       setWorkspace(""); setAccounts([]); setAccountId("");
       setMetadataError(true);
@@ -301,6 +306,7 @@ export function QuickMovementModal({
     setShowConsent(true);
     setNeedsConfirm(false);
     setPendingItems([]);
+    setReceiptItems([]);
     setSavedCount(0);
     setAiStatus(null);
     setError("");
@@ -365,8 +371,10 @@ export function QuickMovementModal({
     transcript?: string;
     source?: string;
     items?: DetectedItem[];
+    receiptItems?: ReceiptLineItem[];
   }, warning?: string) => {
     setPendingItems((parsed.items?.slice(1) || []).map(item=>({...item,description:spokenDescription(item.description,item.kind)})));
+    setReceiptItems(mode === "photo" ? (parsed.receiptItems || []) : []);
     setSavedCount(0);
     setKind(parsed.kind);
     setAmount(parsed.amount && parsed.amount > 0 ? String(parsed.amount) : "");
@@ -397,6 +405,8 @@ export function QuickMovementModal({
     setAiStatus(null);
     setPhotoData(null);
     setPhotoPreview("");
+    setReceiptItems([]);
+    setNeedsConfirm(false);
     try {
       const compressed = await compressImageToBase64(file);
       setPhotoPreview(compressed.previewUrl);
@@ -633,6 +643,12 @@ export function QuickMovementModal({
       setError("Revisa el concepto y el valor de cada movimiento antes de continuar.");
       return;
     }
+    if(receiptItems.length){
+      if(!detailsAvailable||!itemizedAvailable){setError("El desglose de productos requiere instalar la actualización de detalle de movimientos. No guardamos la factura para no perder sus productos.");return;}
+      if(receiptItems.some(item=>!item.description.trim()||!Number.isSafeInteger(item.quantity)||item.quantity<1||!Number.isSafeInteger(item.amount)||item.amount<=0)){setError("Completa el nombre, la cantidad y el valor de cada producto.");return;}
+      const receiptTotal=receiptItems.reduce((sum,item)=>sum+item.amount,0);
+      if(!Number.isSafeInteger(receiptTotal)||receiptTotal!==numericAmount){setError(`El desglose suma ${money.format(receiptTotal)} y el total de la factura es ${money.format(numericAmount)}. Ajusta las líneas para que coincidan antes de continuar.`);return;}
+    }
     setError("");
     setStep("account");
   };
@@ -688,6 +704,21 @@ export function QuickMovementModal({
 
     setSaving(true);
     setError("");
+    if(receiptItems.length){
+      const signature=JSON.stringify([workspace,kind,accountId,numericAmount,date,cleanDesc,categoryId,contactId,notes,receiptItems]);
+      if(idempotency.current?.sig!==signature)idempotency.current={sig:signature,key:crypto.randomUUID()};
+      try{
+        const result=await supabase.schema("finanza_core").rpc("post_itemized_movement",{
+          p_workspace:workspace,p_key:idempotency.current.key,p_kind:kind,p_account:accountId,p_amount:numericAmount,p_date:date,p_description:cleanDesc,
+          p_category:categoryId||null,p_contact:contactId||null,p_source:null,p_notes:notes.trim()||null,p_receipt:null,
+          p_items:receiptItems.map(item=>({description:item.description.trim(),quantity:item.quantity,amount:item.amount})),
+        });
+        if(result.error){setError("No se guardó el movimiento porque no pudimos confirmar todas las líneas. Comprueba la actualización de detalle de movimientos y vuelve a intentar.");return;}
+        idempotency.current=null;window.dispatchEvent(new Event("finanza:refresh"));onSaved();
+      }catch{setError("No se pudo confirmar el desglose. No se registró la factura; vuelve a intentar con los mismos datos.");}
+      finally{setSaving(false)}
+      return;
+    }
     if (pendingItems.length || batchRef.current) {
       if (!batchRef.current) {
         const rest = pendingItems.map(item => ({kind:item.kind, amount:item.amount!, description:item.description.trim(), date:item.date || date, category:categories.find(c=>c.kind===item.kind && c.name.toLocaleLowerCase("es-CO")===item.categoryName?.toLocaleLowerCase("es-CO"))?.id || null, notes:item.notes?.trim() || null, key:crypto.randomUUID(), saved:false}));
@@ -750,6 +781,7 @@ export function QuickMovementModal({
 
   const showAmountFields = mode === "manual" || needsConfirm;
   const numericAmountPreview = Number(amount);
+  const receiptTotal = receiptItems.reduce((sum,item)=>sum+item.amount,0);
 
   return (
     <div className="fin-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="fin-modal-title" inert={!!tourMode} aria-hidden={tourMode ? true : undefined}>
@@ -782,6 +814,7 @@ export function QuickMovementModal({
                 onClick={() => {
                   setKind("expense");
                   setCategoryId("");
+                  setReceiptItems([]);
                 }}
               >
                 <ArrowUpRight size={16} />
@@ -793,6 +826,7 @@ export function QuickMovementModal({
                 onClick={() => {
                   setKind("income");
                   setCategoryId("");
+                  setReceiptItems([]);
                 }}
               >
                 <ArrowDownLeft size={16} />
@@ -995,6 +1029,18 @@ export function QuickMovementModal({
                     onChange={(e) => setDescription(e.target.value)}
                   />
                 </label>
+
+                {receiptItems.length>0&&<section className="fin-receipt-lines" aria-label="Productos detectados en la factura">
+                  <div className="fin-receipt-lines-head"><div><strong>Productos de la factura</strong><small>Un solo movimiento con este desglose</small></div><span>{receiptItems.length} {receiptItems.length===1?'línea':'líneas'}</span></div>
+                  <div className="fin-receipt-lines-list">{receiptItems.map((item,index)=><div className="fin-receipt-line" key={index}>
+                    <label>Producto o concepto<input maxLength={100} value={item.description} placeholder="Nombre del producto" onChange={e=>setReceiptItems(rows=>rows.map((row,i)=>i===index?{...row,description:e.target.value}:row))}/></label>
+                    <label>Cantidad<input type="number" min="1" max="9999" step="1" value={item.quantity} onChange={e=>setReceiptItems(rows=>rows.map((row,i)=>i===index?{...row,quantity:Number(e.target.value)}:row))}/></label>
+                    <label>Valor de la línea (COP)<input type="text" inputMode="numeric" value={formatPesos(String(item.amount||''))} onChange={e=>{const digits=e.target.value.replace(/\D/g,"");setReceiptItems(rows=>rows.map((row,i)=>i===index?{...row,amount:digits?Number(digits):0}:row))}}/></label>
+                    <button type="button" className="fin-receipt-line-remove" aria-label={`Quitar ${item.description||`línea ${index+1}`}`} title="Quitar línea" onClick={()=>setReceiptItems(rows=>rows.filter((_,i)=>i!==index))}><X size={16}/></button>
+                  </div>)}</div>
+                  <button type="button" className="fin-receipt-line-add" onClick={()=>setReceiptItems(rows=>[...rows,{description:"",quantity:1,amount:0}])}><Plus size={15}/> Agregar producto o ajuste</button>
+                  <div className={`fin-receipt-lines-total ${receiptTotal===numericAmountPreview?'is-matched':'is-unmatched'}`} aria-live="polite"><span>Total de los productos</span><strong>{money.format(receiptTotal)}</strong><small>{receiptTotal===numericAmountPreview?"Coincide con el total de la factura":"Debe coincidir con el valor del movimiento para continuar"}</small></div>
+                </section>}
 
                 {pendingItems.length > 0 && <section className="fin-dictated-items" aria-label="Movimientos detectados">
                   <div className="fin-dictated-items-head"><strong>Movimientos detectados</strong><span>{pendingItems.length + 1} en total</span></div>
