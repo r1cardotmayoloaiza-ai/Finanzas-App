@@ -15,6 +15,7 @@ type RequestBody = {
   transcript?: string;
   categories?: { name: string; kind: string }[];
 };
+type ReceiptLineItem = { description: string; quantity: number; amount: number };
 
 function sanitizeResult(
   raw: Record<string, unknown>,
@@ -70,9 +71,9 @@ function buildPrompt(defaultKind: "income" | "expense", categories: { name: stri
     `Categorías disponibles del usuario: ${catList}.`,
     transcript ? `Texto o transcripción adicional del usuario: "${transcript}".` : "",
     "Extrae los datos del movimiento financiero (recibo/factura en imagen o nota de voz en audio) y responde ÚNICAMENTE un JSON válido con estos campos exactos:",
-    `{"kind":"income"|"expense","amount":number|null,"description":string,"date":"YYYY-MM-DD","categoryName":string|null,"notes":string,"transcript":string,"items":[{"kind":"income"|"expense","amount":number|null,"description":string,"date":"YYYY-MM-DD","categoryName":string|null,"notes":string}]}`,
-    "Si escuchas varios movimientos distintos, devuelve además items con una entrada por movimiento, usando los mismos campos kind, amount, description, date, categoryName y notes; no combines importes. En una factura de imagen conserva un solo movimiento total. Para gastos escribe description como Gasto de pan, Gasto de transporte, etc. sin incluir el valor. Si falta un monto usa null.",
-    "Reglas: amount debe ser entero en COP sin puntos ni decimales; si dice '45 mil' o '45k' es 45000; no inventes montos si no se leen/escuchan claramente (devuelve null); description debe ser breve y clara (ej. comercio o concepto); date nunca puede ser futura respecto a la fecha actual.",
+    `{"kind":"income"|"expense","amount":number|null,"description":string,"date":"YYYY-MM-DD","categoryName":string|null,"notes":string,"transcript":string,"items":[{"kind":"income"|"expense","amount":number|null,"description":string,"date":"YYYY-MM-DD","categoryName":string|null,"notes":string}],"receiptItems":[{"description":string,"quantity":number,"amount":number}]}`,
+    "En audio con varios movimientos, usa items con una entrada por movimiento; no combines importes. En una factura de imagen, conserva el total pagado en amount y devuelve en receiptItems una línea por cada producto o servicio claramente visible. Cada línea lleva nombre fiel y breve, cantidad y valor TOTAL neto de esa línea (no el precio unitario). No repitas el total del recibo como producto. Incluye impuestos y cargos que cambien el total como líneas claramente nombradas. Aplica los descuentos reduciendo el valor de la línea correspondiente; no agregues descuentos como valores positivos. Si las líneas no son legibles, devuelve receiptItems vacío; no inventes datos.",
+    "Reglas: montos enteros en COP sin puntos ni decimales; no inventes valores ilegibles. description principal identifica el comercio o recibo y no concatena productos. La suma de receiptItems debe coincidir con amount; si no puedes cuadrarla con certeza, omite las líneas dudosas. Date nunca puede ser futura respecto a hoy.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -91,11 +92,11 @@ function extractJsonObject(rawText: string): Record<string, unknown> {
 }
 
 function ensureTranscriptItems(
-  parsed: ParsedMovement & { items?: ParsedMovement[] },
+  parsed: ParsedMovement & { items?: ParsedMovement[]; receiptItems?: ReceiptLineItem[] },
   body: RequestBody,
   defaultKind: "income" | "expense",
   categories: { name: string; kind: string }[]
-): ParsedMovement & { items?: ParsedMovement[] } {
+): ParsedMovement & { items?: ParsedMovement[]; receiptItems?: ReceiptLineItem[] } {
   if (body.mode === "image") return parsed;
   const transcript = (body.transcript || parsed.transcript || "").trim();
   if (!transcript) return parsed;
@@ -113,15 +114,26 @@ function ensureTranscriptItems(
   return { ...items[0], transcript, notes: parsed.notes || transcript, items };
 }
 
-async function parseWithGemini(apiKey:string,body:RequestBody,defaultKind:"income"|"expense",categories:{name:string;kind:string}[]):Promise<ParsedMovement & {items?: ParsedMovement[]}>{
+async function parseWithGemini(apiKey:string,body:RequestBody,defaultKind:"income"|"expense",categories:{name:string;kind:string}[]):Promise<ParsedMovement & {items?: ParsedMovement[];receiptItems?:ReceiptLineItem[]}>{
  const parts:Record<string,unknown>[]=[{text:buildPrompt(defaultKind,categories,body.transcript)}];
  if(body.base64&&body.mimeType){const cleanMime=body.mimeType.split(';')[0].trim()||(body.mode==='audio'?'audio/webm':'image/jpeg');parts.push({inlineData:{mimeType:cleanMime,data:body.base64}})}
- const parsed=await generateGeminiJson(apiKey,{contents:[{role:'user',parts}],generationConfig:{temperature:0.1,maxOutputTokens:2048,responseMimeType:'application/json'}});
+ const parsed=await generateGeminiJson(apiKey,{contents:[{role:'user',parts}],generationConfig:{temperature:0.1,maxOutputTokens:body.mode==='image'?4096:2048,responseMimeType:'application/json'}});
  if(!Array.isArray(parsed.items)&&!parsed.amount&&!(typeof parsed.description==='string'&&parsed.description.trim())&&!(typeof parsed.transcript==='string'&&parsed.transcript.trim()))throw new GeminiError('empty');
  const first=sanitizeResult(parsed,defaultKind,categories,'gemini');
  if(Array.isArray(parsed.items)&&parsed.items.length>20)throw new Error('Demasiados movimientos; intenta dividir el audio.');
  const items=body.mode!=='image'&&Array.isArray(parsed.items)?parsed.items.filter((item):item is Record<string,unknown>=>Boolean(item)&&typeof item==='object'&&!Array.isArray(item)).map(item=>sanitizeResult(item,defaultKind,categories,'gemini')):[];
- return items.length?{...first,...items[0],transcript:first.transcript,items}:first;
+ const receiptItems=body.mode==='image'?sanitizeReceiptItems(parsed.receiptItems):[];
+ return items.length?{...first,...items[0],transcript:first.transcript,items}:receiptItems.length?{...first,receiptItems}:first;
+}
+
+function sanitizeReceiptItems(raw:unknown):ReceiptLineItem[]{
+ if(!Array.isArray(raw))return [];
+ return raw.slice(0,30).flatMap((value):ReceiptLineItem[]=>{
+  if(!value||typeof value!=='object'||Array.isArray(value))return [];
+  const item=value as Record<string,unknown>,description=typeof item.description==='string'?item.description.trim().replace(/\s+/g,' ').slice(0,100):'',amount=Number(item.amount),quantity=Number(item.quantity??1);
+  if(!description||!Number.isSafeInteger(amount)||amount<=0||amount>9_000_000_000_000||!Number.isSafeInteger(quantity)||quantity<1||quantity>9999)return [];
+  return [{description,quantity,amount}];
+ });
 }
 
 async function parseWithOpenAI(
@@ -129,7 +141,7 @@ async function parseWithOpenAI(
   body: RequestBody,
   defaultKind: "income" | "expense",
   categories: { name: string; kind: string }[]
-): Promise<ParsedMovement & {items?: ParsedMovement[]}> {
+): Promise<ParsedMovement & {items?: ParsedMovement[];receiptItems?:ReceiptLineItem[]}> {
   let transcript = body.transcript || "";
 
   if (body.mode === "audio" && body.base64 && body.mimeType) {
@@ -180,7 +192,8 @@ async function parseWithOpenAI(
   const first=sanitizeResult(parsed, defaultKind, categories, "openai");
   if(Array.isArray(parsed.items)&&parsed.items.length>20)throw new Error("Demasiados movimientos");
   const items=body.mode!=="image"&&Array.isArray(parsed.items)?parsed.items.filter((item):item is Record<string,unknown>=>Boolean(item)&&typeof item==="object"&&!Array.isArray(item)).map(item=>sanitizeResult(item,defaultKind,categories,"openai")):[];
-  return items.length?{...first,...items[0],transcript:first.transcript,items}:first;
+  const receiptItems=body.mode==="image"?sanitizeReceiptItems(parsed.receiptItems):[];
+  return items.length?{...first,...items[0],transcript:first.transcript,items}:receiptItems.length?{...first,receiptItems}:first;
 }
 
 export async function POST(request: NextRequest) {

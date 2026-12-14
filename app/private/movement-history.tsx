@@ -7,6 +7,7 @@ import {appConfig} from '../../lib/config';
 
 type Movement={id:string;kind:string;description:string;occurred_on:string;reverses_id:string|null};
 type Entry={id:string;operation_id?:string;account_id:string;amount_cop:number};
+type ReceiptLine={position:number;description:string;quantity:number;amount_cop:number};
 type Option={id:string;name:string};
 const labels:Record<string,string>={income:'Ingreso',expense:'Gasto',transfer:'Transferencia',opening:'Saldo inicial',adjustment_in:'Ajuste positivo',adjustment_out:'Ajuste negativo',loan_received:'Préstamo recibido',loan_given:'Dinero prestado',loan_repayment:'Cobro de préstamo',debt_payment:'Abono a deuda',reversal:'Reversión',card_purchase:'Compra con tarjeta',card_payment:'Pago de tarjeta'};
 const money=new Intl.NumberFormat(appConfig.locale,{style:'currency',currency:appConfig.currency,maximumFractionDigits:0});
@@ -32,12 +33,13 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
  const client=useMemo(()=>createBrowserClient(url,publicKey),[url,publicKey]);
  const [page,setPage]=useState(0),[kind,setKind]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[query,setQuery]=useState(''),[search,setSearch]=useState('');
  const [account,setAccount]=useState(''),[category,setCategory]=useState(''),[contact,setContact]=useState(''),[status,setStatus]=useState('');
- const [accounts,setAccounts]=useState<Option[]>([]),[categories,setCategories]=useState<Option[]>([]),[contacts,setContacts]=useState<Option[]>([]),[advanced,setAdvanced]=useState(false);
+ const [accounts,setAccounts]=useState<Option[]>([]),[categories,setCategories]=useState<Option[]>([]),[contacts,setContacts]=useState<Option[]>([]),[advanced,setAdvanced]=useState(false),[lineItemsAvailable,setLineItemsAvailable]=useState(false);
  const [workspaceId,setWorkspaceId]=useState(''),[reversing,setReversing]=useState(false),[notice,setNotice]=useState('');
  const reverseKey=useRef<{id:string;key:string}|null>(null);
  const [rows,setRows]=useState<Movement[]>([]),[rowAmounts,setRowAmounts]=useState<Record<string,number>>({}),[rowAccounts,setRowAccounts]=useState<Record<string,string[]>>({}),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [selected,setSelected]=useState<string|null>(null),[entries,setEntries]=useState<Entry[]|null>(null),[names,setNames]=useState<Record<string,string>>({});
  const [related,setRelated]=useState<{description:string;occurred_on:string}|null>(null);
+ const [lineItemOperationIds,setLineItemOperationIds]=useState<Set<string>>(new Set()),[receiptLines,setReceiptLines]=useState<ReceiptLine[]>([]);
  const [reversedIds,setReversedIds]=useState<Set<string>|null>(null);
  const request=useRef(0),detailRequest=useRef(0);
  const load=useCallback(async()=>{
@@ -45,10 +47,10 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
   const workspace=await db.from('workspaces').select('id').order('created_at').limit(1);
   if(version!==request.current)return;
   if(workspace.error){setError('No fue posible cargar el espacio financiero.');setLoading(false);return;}
-  if(!workspace.data?.length){setRows([]);setRowAmounts({});setMore(false);setLoading(false);return;}
+  if(!workspace.data?.length){setRows([]);setRowAmounts({});setMore(false);setLineItemOperationIds(new Set());setLoading(false);return;}
   const wid=workspace.data[0].id;setWorkspaceId(wid);
-  const [ac,ca,co,detail]=await Promise.all([db.from('accounts').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('categories').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('contacts').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('operation_details').select('operation_id').limit(0)]);
-  if(version!==request.current)return;const ready=!ac.error&&!ca.error&&!co.error&&!detail.error;setAdvanced(ready);setAccounts(ac.data||[]);setCategories(ca.data||[]);setContacts(co.data||[]);
+  const [ac,ca,co,detail,lineSupport]=await Promise.all([db.from('accounts').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('categories').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('contacts').select('id,name').eq('workspace_id',wid).order('name').limit(1000),db.from('operation_details').select('operation_id').limit(0),db.from('operation_line_items').select('operation_id').limit(0)]);
+  if(version!==request.current)return;const ready=!ac.error&&!ca.error&&!co.error&&!detail.error;setAdvanced(ready);setLineItemsAvailable(!lineSupport.error);setLineItemOperationIds(new Set());setAccounts(ac.data||[]);setCategories(ca.data||[]);setContacts(co.data||[]);
   if(!ready&&(account||category||contact||status)){setRows([]);setRowAmounts({});setError('No fue posible aplicar todos los filtros. Vuelve a cargar el historial.');setLoading(false);return;}
 
   let nextRows: Movement[] = [];
@@ -89,15 +91,18 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
       }
     }
   }
+  const itemizableRows=nextRows.filter(row=>row.kind==='income'||row.kind==='expense').map(row=>row.id);
+  if(!lineSupport.error&&itemizableRows.length){const lines=await db.from('operation_line_items').select('operation_id').in('operation_id',itemizableRows);if(version!==request.current)return;if(!lines.error)setLineItemOperationIds(new Set((lines.data||[]).map(line=>line.operation_id)));}
   const candidates=nextRows.filter(r=>r.kind!=='reversal'&&r.kind!=='opening').map(r=>r.id);
   if(candidates.length){const reversed=await db.from('operations').select('reverses_id').eq('workspace_id',wid).in('reverses_id',candidates);if(version!==request.current)return;if(reversed.error){setError('No pudimos comprobar qué movimientos se pueden revertir.');setReversedIds(null)}else setReversedIds(new Set((reversed.data||[]).map(x=>x.reverses_id).filter((id):id is string=>typeof id==='string')))}else setReversedIds(new Set());
   setRows(nextRows);setRowAmounts(amountsMap);setRowAccounts(accountMap);setMore(hasMore);setLoading(false);
  },[client,page,kind,start,end,search,account,category,contact,status]);
  useEffect(()=>{void load();const refresh=()=>void load();window.addEventListener('finanza:refresh',refresh);return()=>{++request.current;++detailRequest.current;window.removeEventListener('finanza:refresh',refresh)}},[load]);
  async function showDetail(row:Movement){
-  if(selected===row.id){++detailRequest.current;setSelected(null);return}const version=++detailRequest.current;setSelected(row.id);setEntries(null);setNames({});setRelated(null);setError('');
+  if(selected===row.id){++detailRequest.current;setSelected(null);return}const version=++detailRequest.current;setSelected(row.id);setEntries(null);setNames({});setRelated(null);setReceiptLines([]);setError('');
   const db=client.schema('finanza_core');const result=await db.from('entries').select('id,account_id,amount_cop').eq('operation_id',row.id).order('id');
   if(version!==detailRequest.current)return;if(result.error){setError('No fue posible cargar el detalle del movimiento.');return}
+  if(lineItemsAvailable&&lineItemOperationIds.has(row.id)){const lineResult=await db.from('operation_line_items').select('position,description,quantity,amount_cop').eq('operation_id',row.id).order('position');if(version!==detailRequest.current)return;if(lineResult.error){setError('No fue posible cargar los productos de esta factura.');return}setReceiptLines((lineResult.data||[]) as ReceiptLine[])}
   const records=(result.data||[]) as Entry[];const ids=[...new Set(records.map(e=>e.account_id))];
   if(ids.length){const accounts=await db.from('accounts').select('id,name').in('id',ids);if(version!==detailRequest.current)return;if(accounts.error){setError('No fue posible cargar las cuentas del movimiento.');return}setNames(Object.fromEntries((accounts.data||[]).map(a=>[a.id,a.name])))}
   const linked=await (row.reverses_id?db.from('operations').select('description,occurred_on').eq('id',row.reverses_id):db.from('operations').select('description,occurred_on').eq('reverses_id',row.id)).maybeSingle();
@@ -166,7 +171,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
       const hasAmt=typeof amt==='number'&&!Number.isNaN(amt);
       const tone=row.kind==='income'?'income':row.kind==='expense'?'expense':'neutral';
       const accountLabel=rowAccounts[row.id]?.join(' · ')||'Cuenta no disponible';
-      const showExtraDetail=['transfer','card_payment','reversal'].includes(row.kind)||Boolean(reversedIds?.has(row.id));
+      const showExtraDetail=['transfer','card_payment','reversal'].includes(row.kind)||Boolean(reversedIds?.has(row.id))||lineItemOperationIds.has(row.id);
       return <Fragment key={row.id}>
        <tr className={selected===row.id?'is-expanded':''}>
         <td data-label="Fecha" className="fin-table-date"><time dateTime={row.occurred_on}>{displayDate(row.occurred_on)}</time></td>
@@ -190,6 +195,7 @@ export function MovementHistory({url,publicKey}:{url:string;publicKey:string}) {
        </tr>
        {selected===row.id&&<tr className="fin-table-detail-row"><td colSpan={5}>
         {entries===null?<small>Cargando detalle…</small>:<div className="fin-detail-pills">
+         {receiptLines.length>0&&<div className="fin-receipt-detail"><strong>Productos de la factura</strong><div>{receiptLines.map(line=><span key={line.position}><span>{line.description}{line.quantity>1?` · ${line.quantity} un.`:''}</span><b className="fin-money">{money.format(Number(line.amount_cop))}</b></span>)}</div><footer><span>Total desglosado</span><b className="fin-money">{money.format(receiptLines.reduce((sum,line)=>sum+Number(line.amount_cop),0))}</b></footer></div>}
          {['transfer','card_payment'].includes(row.kind)&&entries.map(entry=><span key={entry.id}>{names[entry.account_id]||'Cuenta'}: <b className="fin-money">{money.format(Number(entry.amount_cop))}</b></span>)}
          {related&&<span>{row.reverses_id?'Operación original':'Revertida por'}: <b>{related.description} · {displayDate(related.occurred_on)}</b></span>}
         </div>}
