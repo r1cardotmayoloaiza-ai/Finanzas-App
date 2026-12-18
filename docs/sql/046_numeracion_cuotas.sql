@@ -1,10 +1,10 @@
 -- Corrige la numeración de un plan sin registrar pagos ni modificar saldos.
 begin;
 alter table finanza_core.debt_plans
-  add column installment_offset integer not null default 0
+  add column if not exists installment_offset integer not null default 0
   check (installment_offset between 0 and 119);
 
-create function finanza_core.update_debt_installment_number(
+create or replace function finanza_core.update_debt_installment_number(
   p_workspace uuid, p_obligation uuid, p_current integer
 ) returns void language plpgsql security definer
 set search_path=pg_catalog,finanza_core,auth,pg_temp as $$
