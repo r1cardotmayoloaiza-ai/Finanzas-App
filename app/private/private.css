@@ -935,3 +935,8 @@
 }
 
 .fin-debt-number-preview{padding:10px 12px;border-radius:10px;background:#12b99520;color:var(--fin-ink);font-size:13px;font-weight:700}
+
+.fin-app #organizar .fin-debt-dialog .fin-number-stepper{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
+.fin-app #organizar .fin-debt-dialog .fin-number-stepper button{width:44px;height:44px;min-height:44px;padding:0;border:1px solid var(--fin-line);border-radius:10px;background:var(--fin-bg);color:var(--fin-ink);font-size:22px}
+.fin-app #organizar .fin-debt-dialog .fin-number-stepper button:disabled{opacity:.4}
+.fin-app #organizar .fin-debt-dialog .fin-number-stepper select{width:100%;min-width:0;min-height:44px;text-align:center;border:1px solid var(--fin-line);border-radius:10px;background:var(--fin-bg);color:var(--fin-ink);font-size:18px}
